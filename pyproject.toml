@@ -1,6 +1,6 @@
 [project]
 name = "gaja"
-version = "0.1.1"
+version = "0.1.2"
 description = "Gaja: a document management system (ingest, full-text search, types, metadata, tagging)"
 requires-python = ">=3.14"
 dependencies = [
