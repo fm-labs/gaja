@@ -9,11 +9,12 @@ elsewhere. There is no authentication: keep the server on localhost.
 Run with:
 
     uv run gaja-server [--db data/gaja.db] [--cache data/gaja/.cache] [--views data/gaja/views.json]
+                       [--rules data/gaja/tag-rules.json]
                        [--ui-dir ui/dist] [--ingest-dir ~/Documents …] [--host 127.0.0.1] [--port 8088]
 
 Defaults can also be set with the environment variables GAJA_DMS_DB (written by the ``gaja-ingest`` CLI),
-GAJA_DMS_CACHE, GAJA_DMS_VIEWS, GAJA_UI_DIR, GAJA_INGEST_DIRS (the folders the UI can index, see
-``gaja.ingest_job``), HOST and PORT.
+GAJA_DMS_CACHE, GAJA_DMS_VIEWS, GAJA_DMS_RULES (the tag rules of ``gaja-tag``; views and rules are edited on the
+settings page), GAJA_UI_DIR, GAJA_INGEST_DIRS (the folders the UI can index, see ``gaja.ingest_job``), HOST and PORT.
 The UI is built with ``pnpm --dir ui build``.
 """
 
@@ -29,7 +30,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
 
-from gaja import dms_routes, dmsdb, ingest_job, storage, views
+from gaja import dms_routes, dmsdb, ingest_job, storage, tag, views
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 UI_DIR = Path(os.getenv("GAJA_UI_DIR", ROOT_DIR / "ui" / "dist"))
@@ -85,7 +86,7 @@ class UiApp:
 
 
 # Last: a mount at / catches every path not matched before (/api, /docs, /openapi.json).
-# Hash routes (/#/dokumente/12) need no index.html fallback for deep links.
+# Hash routes (/#/documents/12) need no index.html fallback for deep links.
 app.mount("/", UiApp(), name="ui")
 
 
@@ -100,6 +101,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--views", type=Path, default=views.VIEWS_FILE, help=f"views file (default: {views.VIEWS_FILE})"
+    )
+    parser.add_argument(
+        "--rules", type=Path, default=tag.RULES_FILE, help=f"tag rules file (default: {tag.RULES_FILE})"
     )
     parser.add_argument("--ui-dir", type=Path, default=UI_DIR, help=f"built web UI (default: {UI_DIR})")
     parser.add_argument(
@@ -116,6 +120,7 @@ def main() -> None:
     app.state.dms_db_file = args.db
     app.state.dms_cache_dir = args.cache
     app.state.dms_views_file = args.views
+    app.state.dms_rules_file = args.rules
     app.state.ui_dir = args.ui_dir
     app.state.ingest_dirs = args.ingest_dirs or ingest_job.INGEST_DIRS
     uvicorn.run(app, host=args.host, port=args.port)

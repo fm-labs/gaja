@@ -5,7 +5,7 @@ copied, moved or changed. It extracts their text (two or three ways), renders th
 every document (by its absolute path) with its texts in `data/gaja.db`, where the texts can be searched (SQLite FTS5).
 
 It has its own package, database and ingest CLI. The server (`uv run gaja-server`) serves the documents under `/api/v1`
-([HTTP API](#http-api)), and the web UI lists them under `#/dokumente` with a detail page per document
+([HTTP API](#http-api)), and the web UI lists them under `#/documents` with a detail page per document
 ([Web UI](#web-ui)). Nothing links `dms.db`
 to `hq.db` yet.
 
@@ -102,8 +102,9 @@ callable `(ctx, next) -> ctx`. Values are set through `ctx.set_type` / `ctx.set_
 fill what's missing: the document's own values and those of an earlier handler win, so a second run changes
 nothing. `ctx.log` records what was set and by which source.
 
-The first handler, `RuleHandler`, applies rules from a JSON file (default `data/dms/tag-rules.json`, env
-`GAJA_DMS_RULES`; an example is `../src/gaja`):
+The first handler, `RuleHandler`, applies rules from a JSON file (default `data/gaja/tag-rules.json`, env
+`GAJA_DMS_RULES`, server option `--rules`; an example is `../src/gaja/tag-rules.example.json`). The settings page
+of the UI edits it (`GET` / `PUT /api/v1/settings/tag-rules`):
 
 ```json
 {"rules": [
@@ -525,20 +526,20 @@ localStorage; the page reloads), else the browser's language is used, else Engli
 browser's region of that language (`de-AT`, `en-GB` by default). The API's error messages are English; the UI shows the
 known ones in its language (`lib/api-messages.ts`). Labels below are the German ones.
 
-`#/dokumente` (sidebar group **DMS** → **Dokumente**, code in `../ui/src/apps/dms`) lists the documents: thumbnail
+`#/documents` (sidebar group **DMS** → **Dokumente**, code in `../ui/src/apps/dms`) lists the documents: thumbnail
 (else the file type icon), file type icon (`components/file-type-icon.tsx`, colored by extension) and name, folder (absolute), pages, size, modification date, the review status (**Bearbeitung**: Neu / Geprüft / Erledigt) and the import status (**Import**). A failed document shows its
 error text as a tooltip on the import status; a document with a title shows it instead of the name (the name below it). The
 column **Typ** shows the type and the tags; a click on a tag filters the list by it, a click on the filtered (highlighted)
 tag removes the filter.
 A click on a row or the name opens the document page; the button on the right downloads the PDF. The filters by review status,
 import status, document type and tag (the tag filter shows the tags in use with their number of documents) and the
-search are kept in the URL (`#/dokumente?q=rechnung&bearbeitung=new&status=error&typ=rechnung&tag=dach`), like the other list pages; they apply to
+search are kept in the URL (`#/documents?q=rechnung&review=new&status=error&type=invoice&tag=dach&view=hetzner`), like the other list pages; they apply to
 the list and to the search.
 The select **Suchbereich** chooses what the search looks at: **Nur Dateipfad** (default) only matches the file path
-(`GET /api/v1/documents?q=`, all words in the path), to look up a known file name; **Inhalt & Pfad** (`suche=inhalt`
+(`GET /api/v1/documents?q=`, all words in the path), to look up a known file name; **Inhalt & Pfad** (`scope=content`
 in the URL) is the full-text search (`GET /api/v1/search`, best text hits first, then path matches).
 
-**Bulk actions** (`dokumente-bulk.tsx`): a checkbox per row selects it (the header's selects all rows); while some are
+**Bulk actions** (`documents-bulk.tsx`): a checkbox per row selects it (the header's selects all rows); while some are
 selected a bar above the list shows their number and the actions, each a dialog sending `POST /api/v1/documents/bulk`
 for the selected (and shown) documents:
 - **Typ zuweisen**: a type (or none) and, below it, the type's properties (empty: unchanged; yes/no as a select);
@@ -559,7 +560,7 @@ Without a search text the page lists all documents by path (`/api/v1/documents`)
 *Text* / *Text (pypdf)* / *OCR*, and the matched words highlighted); then the documents whose file name or folder
 matches. Clicking a column header sorts the results by that column instead.
 
-`#/dokumente/{id}` is the document page, split in two (stacked on narrow screens): on the left the form **Angaben**
+`#/documents/{id}` is the document page, split in two (stacked on narrow screens): on the left the form **Angaben**
 (title, date, document type, review status **Bearbeitung**, tags, notes and, below them under the type's name, a field per metadata property of
 the chosen type, changing with it; tags are typed and added with Enter or a comma, the tags in use are suggested;
 saved with **Speichern** or Ctrl/Cmd+S via `PATCH`, which marks a new document as **Geprüft** (the toast says so),
@@ -572,14 +573,14 @@ view while the left side scrolls. The header shows the
 file type icon, the title (else the file name), the status and the folder, with **Öffnen** (new tab), **Herunterladen** and **Aus Index entfernen**
 (after a confirmation, as in the list: the document and its texts leave the index, the file stays; then the list opens).
 
-`#/duplikate` (sidebar **DMS** → **Duplikate**) lists the documents sharing their content hash, a group per content
+`#/duplicates` (sidebar **DMS** → **Duplikate**) lists the documents sharing their content hash, a group per content
 (number of copies, size, start of the hash), each document with its file type icon, title / name (opens its page),
 folder, size, modification date and status; the header sums up the documents, contents and the space of the extra copies.
 Documents are selected by checkbox (a group's checkbox selects all of its documents), **Kopien auswählen** selects all
 but the first imported of each content; the selected ones are removed from the index as in the list (the files stay). A warning
 shows when every document of a content is selected (none would be left).
 
-`#/datenqualitaet` (sidebar **DMS** → **Datenqualität**) shows the saved stats of [Data quality](#data-quality-dms-stats)
+`#/data-quality` (sidebar **DMS** → **Datenqualität**) shows the saved stats of [Data quality](#data-quality-dms-stats)
 (`GET /api/v1/stats`) with their date and whether the hashes were verified:
 
 - tiles: documents and size, files in order (missing / changed ones in red), required fields filled (and all fields),
@@ -594,10 +595,22 @@ shows when every document of a content is selected (none would be left).
 
 **Neu berechnen** recomputes the stats (`POST`, without hashes), **Prüfsummen prüfen** also reads every file.
 
-`#/dokumenttypen` (sidebar **DMS** → **Dokumenttypen**) lists the document types: name, key, the labels of their
-properties and their number of documents. **Neuer Dokumenttyp** or a click on a row opens the dialog (name, key,
-description, the JSON schema as text, prefilled with an example for a new type); a type without documents can be
-deleted.
+`#/settings` (sidebar **Einstellungen**, at the bottom; code in `../ui/src/apps/settings`) has three tabs, each
+its own route (`#/settings/types`, `…/tag-rules`, `…/views`; `#/settings` shows the first):
+
+- **Dokumenttypen** lists the document types: name, key, the labels of their properties and their number of
+  documents. **Neuer Dokumenttyp** or a click on a row opens the dialog (name, key, description, the JSON schema as
+  text, prefilled with an example for a new type); a type without documents can be deleted.
+- **Regeln**: the tag rules of `gaja-tag`, in their order (the upper rule wins; ↑ / ↓ move a rule): name, the path /
+  folder patterns, what the rule sets (type, properties, tags). The dialog edits the name, the patterns (as chips),
+  the type, the tags and the properties (a JSON object). The rules apply when `gaja-tag` runs.
+- **Ansichten**: the views, in the sidebar's order: name and description (a link to the view), key, the conditions of
+  their rules and their number of documents. The dialog edits key, name, description and the rules (a JSON list).
+
+Each change saves the whole file (`PUT /api/v1/settings/tag-rules` / `views`): the server validates it (an unknown
+type, a duplicate rule name or view key is refused; errors are shown in the dialog) and writes it atomically; a file
+that doesn't exist yet reads as empty and is created with its folder. An invalid file (edited by hand) is shown as an
+error, not overwritten.
 
 ---
 
@@ -629,11 +642,14 @@ deleted.
   record (sources, steps, notes; not stored on a dry run; unchanged on a run that adds nothing; later values added,
   the notes replaced; reserved name) and the Ollama client (request body, connection error) with `requests.post`
   replaced. `tests/test_dms_routes.py`: the API refuses to write `tagging`.
+- `../tests/test_dms_settings.py`: the views and tag rules files read, replaced (atomically, without defaults,
+  readable by `gaja.views` / `gaja.tag`) and refused when invalid (unknown type, duplicate names / keys).
 - `../tests/test_dms_seed.py`: the seed schemas are valid and have a form field per property; seeding is idempotent,
   `update` replaces; a new database is seeded once.
 - `../ui/src/apps/dms/documents.test.ts` (vitest): snippet highlighting, search rows, folder display, title fallback,
   schema properties → form fields, tagging sources and changed values; `ui/src/apps/dms/stats.test.ts`: percent and file error helpers;
-  `ui/src/lib/form.test.ts`: tags fields; `ui/src/i18n/i18n.test.ts`: parameters, plurals, the same placeholders in
+  `ui/src/lib/form.test.ts`: tags fields; `ui/src/apps/settings/settings.test.ts`: patterns, list edits, JSON fields,
+  validation errors of a list item at its fields; `ui/src/i18n/i18n.test.ts`: parameters, plurals, the same placeholders in
   every language. The vitest setup (`ui/src/test-setup.ts`) runs the UI tests in German (`de-AT`).
 
 ```bash

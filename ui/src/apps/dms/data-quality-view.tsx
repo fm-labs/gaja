@@ -90,7 +90,7 @@ function Files({ stats }: { stats: DmsStats }) {
                   {files.problems.slice(0, SHOWN_PROBLEMS).map((p) => (
                     <TableRow key={`${p.id}:${p.problem}`}>
                       <TableCell className='whitespace-normal'>
-                        <a href={`#/dokumente/${p.id}`} className='break-all hover:underline'>
+                        <a href={`#/documents/${p.id}`} className='break-all hover:underline'>
                           {p.path}
                         </a>
                       </TableCell>
@@ -130,7 +130,7 @@ function StatusCounts({ title, counts, labels, param }: { title: string; counts:
             {Object.entries(counts).map(([status, n]) => (
               <TableRow key={status}>
                 <TableCell>
-                  <a href={`#/dokumente?${param}=${status}`} className='hover:underline'>
+                  <a href={`#/documents?${param}=${status}`} className='hover:underline'>
                     {labelOf(labels, status)}
                   </a>
                 </TableCell>
@@ -148,7 +148,7 @@ function Counts({ stats }: { stats: DmsStats }) {
   return (
     <div className='grid items-start gap-4 lg:grid-cols-2'>
       <div className='grid gap-4'>
-        <StatusCounts title={t('quality.byReview')} counts={stats.by_review} labels={reviewStatuses()} param='bearbeitung' />
+        <StatusCounts title={t('quality.byReview')} counts={stats.by_review} labels={reviewStatuses()} param='review' />
         <StatusCounts title={t('quality.byStatus')} counts={stats.by_status} labels={documentStatuses()} param='status' />
       </div>
       <Card>
@@ -162,7 +162,7 @@ function Counts({ stats }: { stats: DmsStats }) {
                 <TableRow key={x.type ?? ''} className={x.count ? undefined : 'text-muted-foreground'}>
                   <TableCell>
                     {x.type ? (
-                      <a href={`#/dokumente?typ=${encodeURIComponent(x.type)}`} className='hover:underline'>
+                      <a href={`#/documents?type=${encodeURIComponent(x.type)}`} className='hover:underline'>
                         {x.name}
                       </a>
                     ) : (
@@ -308,7 +308,7 @@ function Metadata({ stats }: { stats: DmsStats }) {
   )
 }
 
-export function DatenqualitaetView({ stats: { data, error, reload } }: { stats: ApiState<DmsStats> }) {
+export function DataQualityView({ stats: { data, error, reload } }: { stats: ApiState<DmsStats> }) {
   // the running recomputation: without / with the content hashes
   const [busy, setBusy] = React.useState<'quick' | 'hashes' | null>(null)
   const recompute = async (hashes: boolean) => {

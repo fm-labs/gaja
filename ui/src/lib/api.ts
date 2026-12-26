@@ -5,23 +5,28 @@ import { t } from '@/i18n'
 
 import { localizeDetail } from './api-messages'
 
-/** An API answer with an error status; `detail` is the API's own message, `fields` the validation errors by field */
+/**
+ * An API answer with an error status; `detail` is the API's own message, `fields` the validation errors by field,
+ * `errors` all validation errors as sent (with their location, e.g. `['body', 'views', 2, 'key']`)
+ */
 export class ApiError extends Error {
   status: number
   detail: string
   fields: Record<string, string>
+  errors: ValidationError[]
 
-  constructor(status: number, detail: string, fields: Record<string, string> = {}) {
+  constructor(status: number, detail: string, fields: Record<string, string> = {}, errors: ValidationError[] = []) {
     super(`HTTP ${status}: ${detail}`)
     this.status = status
     this.detail = detail
     this.fields = fields
+    this.errors = errors
   }
 }
 
 type Init = { method?: string; body?: unknown; signal?: AbortSignal }
 
-type ValidationError = { msg?: string; loc?: (string | number)[] }
+export type ValidationError = { msg?: string; loc?: (string | number)[] }
 
 /** FastAPI's `detail`: a string, or a list of validation errors */
 export function detailOf(data: unknown, fallback: string) {
@@ -61,7 +66,8 @@ async function request(path: string, { method = 'GET', body, signal }: Init = {}
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null)
-    throw new ApiError(res.status, detailOf(data, res.statusText), fieldsOf(data))
+    const detail = (data as { detail?: unknown } | null)?.detail
+    throw new ApiError(res.status, detailOf(data, res.statusText), fieldsOf(data), Array.isArray(detail) ? detail : [])
   }
   return res
 }

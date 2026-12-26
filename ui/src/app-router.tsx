@@ -3,11 +3,12 @@ import { mayNavigate } from '@/features/routing/navigation-guard.ts'
 import {type Route, RouteContext, type RouteMatch } from '@/features/routing/route-context.ts'
 import {NotFoundError} from "@/features/errors/not-found-error.tsx";
 import { AppLayout } from '@/components/app-layout'
-import { DokumentePage } from '@/apps/dms/dokumente-page'
-import { DokumentPage } from '@/apps/dms/dokument-page'
-import { DokumenttypenPage } from '@/apps/dms/dokumenttypen-page'
-import { DatenqualitaetPage } from '@/apps/dms/datenqualitaet-page'
-import { DuplikatePage } from '@/apps/dms/duplikate-page'
+import { DocumentsPage } from '@/apps/dms/documents-page'
+import { DocumentPage } from '@/apps/dms/document-page'
+import { DataQualityPage } from '@/apps/dms/data-quality-page'
+import { DuplicatesPage } from '@/apps/dms/duplicates-page'
+import { SettingsPage } from '@/apps/settings/settings-page'
+
 
 /** A page inside the app chrome (sidebar, header) */
 const shell = (page: React.ReactNode) => <AppLayout>{page}</AppLayout>
@@ -57,21 +58,16 @@ const AppRouter = () => {
       //   path: '/',
       //   element: <LauncherPage />,
       // },
-      { path: '/', element: shell(<DokumentePage />) },
-      { path: '/dokumente', element: shell(<DokumentePage />) },
-      { path: '/dokumente/:id', element: shell(<DokumentPage />) },
-      { path: '/dokumenttypen', element: shell(<DokumenttypenPage />) },
-      { path: '/duplikate', element: shell(<DuplikatePage />) },
-      { path: '/datenqualitaet', element: shell(<DatenqualitaetPage />) },
+      { path: '/', element: shell(<DocumentsPage />) },
+      { path: '/documents', element: shell(<DocumentsPage />) },
+      { path: '/documents/:id', element: shell(<DocumentPage />) },
+      { path: '/duplicates', element: shell(<DuplicatesPage />) },
+      { path: '/data-quality', element: shell(<DataQualityPage />) },
+      { path: '/settings', element: shell(<SettingsPage />) },
+      { path: '/settings/:tab', element: shell(<SettingsPage />) },
     ]
     return routes
   }, [])
-
-  const parseUrl = (url: string) => {
-    const [path, queryString] = url.split('?')
-    const queryParams = new URLSearchParams(queryString || '')
-    return { path, queryParams }
-  }
 
   const pathToRegex = (path: string) => {
     // split path, replace dynamic segments with regex groups, and join back

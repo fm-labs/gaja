@@ -1,5 +1,5 @@
 import type React from 'react'
-import { CopyIcon, FilesIcon, GaugeIcon, ShapesIcon } from '@phosphor-icons/react'
+import { CopyIcon, FilesIcon, GaugeIcon, GearIcon } from '@phosphor-icons/react'
 
 import { ViewsNav } from '@/apps/dms/views-nav'
 import { t } from '@/i18n'
@@ -8,7 +8,7 @@ export type NavItem = {
   title: string
   path: string
   icon: React.ReactNode
-  /** shown below the item (sub items), e.g. the DMS views below "Dokumente" */
+  /** shown below the item (sub items), e.g. the DMS views below "Documents" */
   sub?: React.ReactNode
 }
 
@@ -21,15 +21,15 @@ export type NavGroup = {
 export const navGroups: NavGroup[] = [
   {
     items: [
-      { title: t('nav.documents'), path: '/dokumente', icon: <FilesIcon />, sub: <ViewsNav /> },
-      { title: t('nav.types'), path: '/dokumenttypen', icon: <ShapesIcon /> },
-      { title: t('nav.duplicates'), path: '/duplikate', icon: <CopyIcon /> },
-      { title: t('nav.quality'), path: '/datenqualitaet', icon: <GaugeIcon /> },
+      { title: t('nav.documents'), path: '/documents', icon: <FilesIcon />, sub: <ViewsNav /> },
+      { title: t('nav.duplicates'), path: '/duplicates', icon: <CopyIcon /> },
+      { title: t('nav.quality'), path: '/data-quality', icon: <GaugeIcon /> },
     ],
   },
 ]
 
-export const navSecondary: NavItem[] = []
+/** At the bottom of the sidebar */
+export const navSecondary: NavItem[] = [{ title: t('settings.title'), path: '/settings', icon: <GearIcon /> }]
 
 const allItems = [...navGroups.flatMap((g) => g.items), ...navSecondary]
 
@@ -44,11 +44,15 @@ export const activeNavPath = (path: string) => {
 }
 
 /** Labels of path segments that are not nav items (tabs, sub pages) */
-const segmentLabels: Record<string, string> = {}
+const segmentLabels: Record<string, string> = {
+  types: t('nav.types'),
+  'tag-rules': t('settings.rules'),
+  views: t('settings.views'),
+}
 
 export type Crumb = { label: string; path: string }
 
-/** Breadcrumbs for a path, e.g. /dokumente/12 → Documents › 12 */
+/** Breadcrumbs for a path, e.g. /documents/12 → Documents › 12 */
 export const breadcrumbs = (path: string): Crumb[] => {
   if (path === '/') return [{ label: t('nav.documents'), path: '/' }]
   const segments = path.split('/').filter(Boolean)

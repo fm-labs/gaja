@@ -1,20 +1,20 @@
-// The document types of the DMS: name, key, metadata properties (from the JSON schema), number of documents. A row
+// The document types of the DMS (a tab of the settings): name, key, metadata properties (from the JSON schema), number of documents. A row
 // opens the edit dialog; a type without documents can be deleted.
 import React from 'react'
-import { ArrowClockwiseIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { type Column, DataTable } from '@/components/data-table'
-import { PageHeader } from '@/components/page-header'
 import { RecordFormDialog } from '@/components/record-form'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { t } from '@/i18n'
-import { api, ApiError, type ApiState, errorMessage, invalidate } from '@/lib/api'
+import { api, ApiError, errorMessage, invalidate, useApi } from '@/lib/api'
 import { fmtNumber } from '@/lib/format'
 import type { FieldSpec } from '@/lib/form'
-import { type DmsType, type JsonSchema, schemaFields } from './documents'
+import { type DmsType, type JsonSchema, schemaFields } from '@/apps/dms/documents'
+import { LoadError, SettingsSection } from './settings-parts'
 
 const fields = (): FieldSpec[] => [
   { name: 'name', label: t('common.name'), required: true, placeholder: t('types.namePlaceholder') },
@@ -82,7 +82,8 @@ function TypeFormDialog({ open, onOpenChange, record }: { open: boolean; onOpenC
 /** The labels of the type's properties */
 const propertyLabels = (x: DmsType) => schemaFields(x.metadata_schema).map((f) => f.label)
 
-export function DokumenttypenView({ list }: { list: ApiState<DmsType[]> }) {
+export function TypesSection() {
+  const list = useApi<DmsType[]>('/api/v1/types', { keep: true })
   // dialog: null = closed, 'new', or the type to edit
   const [edit, setEdit] = React.useState<DmsType | 'new' | null>(null)
   const [remove, setRemove] = React.useState<DmsType | null>(null)
@@ -144,25 +145,18 @@ export function DokumenttypenView({ list }: { list: ApiState<DmsType[]> }) {
   ]
 
   return (
-    <>
-      <PageHeader
-        title={t('nav.types')}
-        description={t('types.description')}
-        actions={
-          <Button onClick={() => setEdit('new')}>
-            <PlusIcon data-icon='inline-start' />
-            {t('types.new')}
-          </Button>
-        }
-      />
+    <SettingsSection
+      title={t('nav.types')}
+      description={t('types.description')}
+      actions={
+        <Button onClick={() => setEdit('new')}>
+          <PlusIcon data-icon='inline-start' />
+          {t('types.new')}
+        </Button>
+      }
+    >
       {list.error && !list.data ? (
-        <div className='flex flex-wrap items-center gap-2 border border-dashed p-3 text-sm'>
-          <span className='text-destructive'>{errorMessage(list.error)}</span>
-          <Button variant='outline' size='sm' className='ml-auto' onClick={list.reload}>
-            <ArrowClockwiseIcon data-icon='inline-start' />
-            {t('common.retry')}
-          </Button>
-        </div>
+        <LoadError error={list.error} onRetry={list.reload} />
       ) : (
         <DataTable
           rows={list.data}
@@ -188,6 +182,6 @@ export function DokumenttypenView({ list }: { list: ApiState<DmsType[]> }) {
         destructive
         onConfirm={() => remove && void del(remove)}
       />
-    </>
+    </SettingsSection>
   )
 }

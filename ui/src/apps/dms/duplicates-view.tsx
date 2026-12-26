@@ -1,6 +1,6 @@
 // The DMS documents sharing their content (content hash) with others: a group per content, each document with its
 // file type icon, title / name (opens the document page), folder, size, modification date and status. Selected
-// documents can be deleted (dokumente-bulk); "Select copies" selects all but the first imported of each content
+// documents can be deleted (documents-bulk); "Select copies" selects all but the first imported of each content
 import React from 'react'
 import { ArrowClockwiseIcon, ChecksIcon, WarningIcon } from '@phosphor-icons/react'
 
@@ -14,8 +14,8 @@ import { t } from '@/i18n'
 import { type ApiState, errorMessage } from '@/lib/api'
 import { fmtDateTime, fmtSize } from '@/lib/format'
 import { type DmsDuplicateGroup, folderOf, titleOf } from './documents'
-import { BulkBar } from './dokumente-bulk'
-import { StatusBadge } from './dokumente-view'
+import { BulkBar } from './documents-bulk'
+import { StatusBadge } from './documents-view'
 
 /** Number of groups and documents, and the space the extra copies take */
 function summaryOf(groups: DmsDuplicateGroup[]) {
@@ -75,7 +75,7 @@ function Group({ group, selected, onSelectedChange }: GroupProps) {
             <div className='flex items-start gap-2.5'>
               <FileTypeIcon name={d.name} />
               <div className='min-w-0 leading-tight'>
-                <a href={`#/dokumente/${d.id}`} className='font-medium break-all hover:underline'>
+                <a href={`#/documents/${d.id}`} className='font-medium break-all hover:underline'>
                   {titleOf(d)}
                 </a>
                 {d.metadata?.title && <div className='text-muted-foreground break-all'>{d.name}</div>}
@@ -97,7 +97,7 @@ function Group({ group, selected, onSelectedChange }: GroupProps) {
   )
 }
 
-export function DuplikateView({ groups: { data, error, reload } }: { groups: ApiState<DmsDuplicateGroup[]> }) {
+export function DuplicatesView({ groups: { data, error, reload } }: { groups: ApiState<DmsDuplicateGroup[]> }) {
   // selected ids; only those of the shown documents count (deleted ones are gone after the reload)
   const [selected, setSelected] = React.useState<Selection>(new Set())
   const selectedDocs = data?.flatMap((g) => g.documents.filter((d) => selected.has(d.id))) ?? []

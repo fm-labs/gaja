@@ -28,6 +28,9 @@
     GET  /api/v1/types                         the document types (with their number of documents)
     POST /api/v1/types                         create a document type
     GET|PUT|DELETE /api/v1/types/{id}          read / replace / delete one (delete: 409 while documents have it)
+    GET|PUT /api/v1/settings/views             the views file: {"file", "views"}; PUT replaces all views (validated)
+    GET|PUT /api/v1/settings/tag-rules         the tag rules file of gaja-tag: {"file", "rules"}; PUT replaces all rules
+                                              (validated; their types must exist)
 
 ``q``: every word must occur in the document's path (incl. the file name), case-insensitive (ASCII).
 ``dir`` matches the directory and its subdirectories.
@@ -45,11 +48,16 @@ deletes a file. The thumbnails are found in the cache directory of the content h
 working directory (the project root). The views are read from ``app.state.dms_views_file`` on every request
 (``GAJA_DMS_VIEWS``, see ``gaja.views``): a changed file needs no restart; an invalid one answers 500,
 an unknown ``view`` 404.
+The settings endpoints write the views file and the tag rules file (``app.state.dms_rules_file``, ``GAJA_DMS_RULES``,
+see ``gaja.tag``) as a whole, atomically (a temporary file renamed over it); a missing file reads as empty.
 """
 
 import datetime as dt
+import json
 import mimetypes
+import os
 import sqlite3
+import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Any, get_args
@@ -58,7 +66,7 @@ from fastapi import APIRouter, Depends, FastAPI, Query, Request, status
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from gaja import dmsdb, dmsstats, ingest_job, storage, views
+from gaja import dmsdb, dmsstats, ingest_job, storage, tag, views
 from gaja.documents import Document, DocumentStatus, DocumentType, ReviewStatus, TextMethod
 
 router = APIRouter(prefix="/api/v1", tags=["documents"])
@@ -70,6 +78,10 @@ class FileMissing(dmsdb.DbError):
 
 class ViewsInvalid(dmsdb.DbError):
     """The views file isn't valid."""
+
+
+class RulesInvalid(dmsdb.DbError):
+    """The tag rules file isn't valid."""
 
 
 ERROR_STATUS: dict[type[Exception], int] = {
@@ -97,11 +109,13 @@ def install(
     cache_dir: Path = storage.CACHE_DIR,
     views_file: Path = views.VIEWS_FILE,
     ingest_dirs: list[Path] | None = None,
+    rules_file: Path = tag.RULES_FILE,
 ) -> None:
     """Mount the router on the app and register the error handler and the database / file settings."""
     app.state.dms_db_file = db_file
     app.state.dms_cache_dir = cache_dir
     app.state.dms_views_file = views_file
+    app.state.dms_rules_file = rules_file
     app.state.ingest_dirs = ingest_job.INGEST_DIRS if ingest_dirs is None else ingest_dirs
     app.state.ingest_job = ingest_job.IngestJob()
     app.include_router(router)
@@ -486,3 +500,71 @@ def update_type(conn: Conn, type_id: int, body: TypeInput) -> TypeOut:
 @router.delete("/types/{type_id}", summary="Delete a document type (409 while documents have it)", status_code=204)
 def delete_type(conn: Conn, type_id: int) -> None:
     dmsdb.delete_type(conn, type_id)
+
+
+# ------------------------------------------------------------------ settings: the views and tag rules files
+
+
+def write_json(path: Path, data: Any) -> None:
+    """Write `data` as JSON (2-space indent, UTF-8) atomically: a temporary file next to it, renamed over it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+class ViewsSettings(views.Views):
+    file: str = ""  # where they are kept (answers only; ignored in a PUT)
+
+
+class RulesSettings(tag.Rules):
+    file: str = ""  # where they are kept (answers only; ignored in a PUT)
+
+
+@router.get("/settings/views", summary="The views of the views file (none without one)", tags=["settings"])
+def read_views_settings(request: Request) -> ViewsSettings:
+    return ViewsSettings(views=load_views(request), file=str(request.app.state.dms_views_file))
+
+
+@router.put("/settings/views", summary="Replace the views of the views file", tags=["settings"])
+def write_views_settings(request: Request, body: ViewsSettings) -> ViewsSettings:
+    path = Path(request.app.state.dms_views_file)
+    write_json(path, {"views": [v.model_dump(exclude_defaults=True) for v in body.views]})
+    return ViewsSettings(views=body.views, file=str(path))
+
+
+def load_rules(request: Request) -> list[tag.Rule]:
+    path = Path(request.app.state.dms_rules_file)
+    if not path.is_file():
+        return []
+    try:
+        return tag.load_rules(path)
+    except ValueError as exc:
+        raise RulesInvalid(f"invalid tag rules file {path}: {exc}") from exc
+
+
+@router.get("/settings/tag-rules", summary="The rules of the tag rules file (none without one)", tags=["settings"])
+def read_rules_settings(request: Request) -> RulesSettings:
+    return RulesSettings(rules=load_rules(request), file=str(request.app.state.dms_rules_file))
+
+
+@router.put(
+    "/settings/tag-rules",
+    summary="Replace the rules of the tag rules file (422 for an unknown document type)",
+    tags=["settings"],
+)
+def write_rules_settings(request: Request, conn: Conn, body: RulesSettings) -> RulesSettings:
+    names = [r.name for r in body.rules]
+    if dupes := sorted({n for n in names if names.count(n) > 1}):
+        # the name is the tagging's source (`rule <name>`): it must tell the rules apart
+        raise dmsdb.Invalid({"name": f"duplicate rule names: {', '.join(dupes)}"})
+    tag.check_rules(conn, body.rules)
+    path = Path(request.app.state.dms_rules_file)
+    write_json(path, {"rules": [r.model_dump(exclude_defaults=True) for r in body.rules]})
+    return RulesSettings(rules=body.rules, file=str(path))

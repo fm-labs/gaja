@@ -7,7 +7,7 @@ import { useRoute } from '@/features/routing/route-context.ts'
 import type { DmsView } from './documents'
 
 /** The route of the document list in a view */
-const viewPath = (view: DmsView) => `/dokumente?ansicht=${encodeURIComponent(view.key)}`
+const viewPath = (view: DmsView) => `/documents?view=${encodeURIComponent(view.key)}`
 
 export function ViewsNav() {
   const { location } = useRoute()
@@ -16,7 +16,7 @@ export function ViewsNav() {
   // no views file (or an invalid one): no entries
   const views = useApi<DmsView[]>('/api/v1/views', { keep: true })
   if (!views.data?.length) return null
-  const active = location.split('?')[0] === '/dokumente' ? params.get('ansicht') : null
+  const active = location.split('?')[0] === '/documents' ? params.get('view') : null
   return (
     <SidebarMenuSub>
       {views.data.map((v) => (

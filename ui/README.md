@@ -1,8 +1,9 @@
 # Gaja UI
 
-The web UI of Gaja (English and German): browse, search and review the indexed documents, manage document types and views,
-find duplicates and check data quality. React 19, Vite, Tailwind 4 and shadcn (Base UI); PDFs are shown with
-pdf.js. It uses hash routes (`#/dokumente/12`) and talks only to the Gaja API under `/api/v1`.
+The web UI of Gaja (English and German): browse, search and review the indexed documents, find duplicates and check
+data quality; the settings page manages the document types, the tag rules and the views. React 19, Vite, Tailwind 4
+and shadcn (Base UI); PDFs are shown with pdf.js. It uses hash routes (`#/documents/12`) and talks only to the Gaja
+API under `/api/v1`.
 
 ## Development
 
@@ -24,7 +25,8 @@ pnpm dev               # Vite dev server; proxies /api to the API (override with
 | Path | Content |
 |---|---|
 | `src/app-router.tsx` | Routes |
-| `src/apps/dms/` | The pages: documents, document detail, types, duplicates, data quality |
+| `src/apps/dms/` | The pages: documents, document detail, duplicates, data quality |
+| `src/apps/settings/` | The settings page: document types, tag rules, views |
 | `src/components/` | Layout, sidebar, viewers (PDF, office), tables, forms; `ui/` holds the shadcn components |
 | `src/lib/` | API client and generated types, error messages, labels, helpers |
 | `src/i18n/` | UI texts: `en.ts` (the keys), `de.ts`; `t()` / `tx()`, the locale |

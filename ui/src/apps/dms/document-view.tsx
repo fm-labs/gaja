@@ -24,7 +24,7 @@ import { fmtDateTime, fmtNumber, fmtSize } from '@/lib/format'
 import { optionsOf, reviewStatuses } from '@/lib/labels'
 import { PropList } from '@/components/record-parts'
 import { type DmsDocument, type DmsTag, type DmsText, type DmsType, documentUrl, folderOf, isMarkdown, METHOD_LABELS, schemaFields, titleOf } from './documents'
-import { StatusBadge } from './dokumente-view'
+import { StatusBadge } from './documents-view'
 import { TaggingCard } from './tagging-card'
 
 /** The fields of every document: type, review and tags are columns, the others are kept in the metadata */
@@ -150,7 +150,7 @@ function DeleteButton({ doc }: { doc: DmsDocument }) {
       await api('/api/v1/documents/delete', { method: 'POST', body: { ids: [doc.id] } })
       toast.success(t('document.removed', { title: titleOf(doc) }))
       // unsaved changes of the form don't hold it back: the document is gone
-      goAnyway('/dokumente')
+      goAnyway('/documents')
       invalidate()
     } catch (err) {
       toast.error(errorMessage(err))
@@ -241,7 +241,7 @@ function Duplicates({ docs }: { docs: DmsDocument[] }) {
             <li key={d.id} className='flex items-start gap-2.5 text-sm'>
               <FileTypeIcon name={d.name} className='h-7' />
               <div className='min-w-0 leading-tight'>
-                <a href={`#/dokumente/${d.id}`} className='font-medium break-all hover:underline'>
+                <a href={`#/documents/${d.id}`} className='font-medium break-all hover:underline'>
                   {titleOf(d)}
                 </a>
                 <div className='text-muted-foreground break-all'>{folderOf(d)}</div>
@@ -266,7 +266,7 @@ type Props = {
   tags: DmsTag[] | undefined
 }
 
-export function DokumentView({ doc: d, texts, duplicates, types, tags }: Props) {
+export function DocumentView({ doc: d, texts, duplicates, types, tags }: Props) {
   return (
     <>
       <PageHeader

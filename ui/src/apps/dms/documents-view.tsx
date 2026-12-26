@@ -1,6 +1,6 @@
 // The list of the DMS documents: thumbnail, file type icon, title / name (opens the document page), type and tags, folder, pages, size,
-// date, review status; the documents of a view (gaja.views, ?ansicht=) under its name;
-// while searching the best text hits first, each with its snippet; selected rows get bulk actions (dokumente-bulk);
+// date, review status; the documents of a view (gaja.views, ?view=) under its name;
+// while searching the best text hits first, each with its snippet; selected rows get bulk actions (documents-bulk);
 // "Import folders" indexes the configured folders (ingest-panel)
 import React from 'react'
 import { ArrowClockwiseIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
@@ -31,12 +31,12 @@ import {
   titleOf,
   typeOf,
 } from './documents'
-import { BulkBar } from './dokumente-bulk'
+import { BulkBar } from './documents-bulk'
 import { IngestButton, IngestProgress } from './ingest-panel'
 import { useIngest } from './use-ingest'
 
-/** The view (key), type (key), tag and review status filters, '' = all; the search scope: '' = file path only, 'inhalt' = content and path */
-export type DocumentFilter = { typ: string; tag: string; bearbeitung: string; suche: string; ansicht: string }
+/** The view (key), type (key), tag and review status filters, '' = all; the search scope: '' = file path only, 'content' = content and path */
+export type DocumentFilter = { type: string; tag: string; review: string; scope: string; view: string }
 
 type Props = {
   query: ListQuery
@@ -118,7 +118,7 @@ const columnsOf = (types: DmsType[] | undefined, tag: string, onTag: (tag: strin
       <div className='flex items-start gap-2.5'>
         <FileTypeIcon name={d.name} className='h-6' />
         <div className='min-w-0 leading-tight'>
-          <a href={`#/dokumente/${d.id}`} title={titleOf(d)} className='block max-w-sm truncate font-medium hover:underline'>
+          <a href={`#/documents/${d.id}`} title={titleOf(d)} className='block max-w-sm truncate font-medium hover:underline'>
             {titleOf(d)}
           </a>
           {d.metadata?.title && (
@@ -179,13 +179,13 @@ const columnsOf = (types: DmsType[] | undefined, tag: string, onTag: (tag: strin
   },
 ]
 
-export function DokumenteView({ query, onQueryChange, filter, onFilterChange, rows, types, tags, views, total, error, onRetry }: Props) {
+export function DocumentsView({ query, onQueryChange, filter, onFilterChange, rows, types, tags, views, total, error, onRetry }: Props) {
   const columns = React.useMemo(() => columnsOf(types, filter.tag, (tag) => onFilterChange({ tag })), [types, filter.tag, onFilterChange])
-  const searching = Boolean(query.q || query.art || filter.typ || filter.tag || filter.bearbeitung || filter.ansicht)
+  const searching = Boolean(query.q || query.filter || filter.type || filter.tag || filter.review || filter.view)
   const typeOptions = [{ value: NO_TYPE, label: t('common.noType') }, ...(types ?? []).map((t) => ({ value: t.key, label: t.name }))]
   const tagOptions = (tags ?? []).map((t) => ({ value: t.tag, label: `${t.tag} (${t.count})` }))
   const viewOptions = (views ?? []).map((v) => ({ value: v.key, label: v.name }))
-  const view = views?.find((v) => v.key === filter.ansicht)
+  const view = views?.find((v) => v.key === filter.view)
   // selected ids; only those of the shown rows count (a filter may hide some)
   const [selected, setSelected] = React.useState<ReadonlySet<string | number>>(new Set())
   const selectedDocs = rows?.filter((d) => selected.has(d.id)) ?? []
@@ -202,22 +202,22 @@ export function DokumenteView({ query, onQueryChange, filter, onFilterChange, ro
         <DataTableToolbar
           search={query.q}
           onSearchChange={(q) => onQueryChange({ q })}
-          placeholder={filter.suche === 'inhalt' ? t('documents.searchContent') : t('documents.searchPath')}
+          placeholder={filter.scope === 'content' ? t('documents.searchContent') : t('documents.searchPath')}
           count={total === undefined ? undefined : t('count.documents', { count: total })}
         >
-          {(viewOptions.length > 0 || filter.ansicht) && (
-            <FilterSelect label={t('documents.view')} all={t('documents.allDocuments')} options={viewOptions} value={filter.ansicht} onChange={(ansicht) => onFilterChange({ ansicht })} />
+          {(viewOptions.length > 0 || filter.view) && (
+            <FilterSelect label={t('documents.view')} all={t('documents.allDocuments')} options={viewOptions} value={filter.view} onChange={(view) => onFilterChange({ view })} />
           )}
-          <FilterSelect label={t('documents.scope')} all={t('documents.scopePath')} options={[{ value: 'inhalt', label: t('documents.scopeContent') }]} value={filter.suche} onChange={(suche) => onFilterChange({ suche })} />
+          <FilterSelect label={t('documents.scope')} all={t('documents.scopePath')} options={[{ value: 'content', label: t('documents.scopeContent') }]} value={filter.scope} onChange={(scope) => onFilterChange({ scope })} />
           <FilterSelect
             label={t('documents.review')}
             all={t('documents.allReview')}
             options={optionsOf(reviewStatuses())}
-            value={filter.bearbeitung}
-            onChange={(bearbeitung) => onFilterChange({ bearbeitung })}
+            value={filter.review}
+            onChange={(review) => onFilterChange({ review })}
           />
-          <FilterSelect label={t('documents.importStatus')} all={t('documents.allImportStatus')} options={optionsOf(documentStatuses())} value={query.art} onChange={(art) => onQueryChange({ art })} />
-          <FilterSelect label={t('documents.type')} all={t('documents.allTypes')} options={typeOptions} value={filter.typ} onChange={(typ) => onFilterChange({ typ })} />
+          <FilterSelect label={t('documents.importStatus')} all={t('documents.allImportStatus')} options={optionsOf(documentStatuses())} value={query.filter} onChange={(status) => onQueryChange({ filter: status })} />
+          <FilterSelect label={t('documents.type')} all={t('documents.allTypes')} options={typeOptions} value={filter.type} onChange={(type) => onFilterChange({ type })} />
           {(tagOptions.length > 0 || filter.tag) && (
             <FilterSelect label={t('documents.tag')} all={t('documents.allTags')} options={tagOptions} value={filter.tag} onChange={(tag) => onFilterChange({ tag })} />
           )}
@@ -236,7 +236,7 @@ export function DokumenteView({ query, onQueryChange, filter, onFilterChange, ro
             rows={rows}
             columns={columns}
             rowKey={(d) => d.id}
-            rowHref={(d) => `/dokumente/${d.id}`}
+            rowHref={(d) => `/documents/${d.id}`}
             selected={selected}
             onSelectedChange={setSelected}
             empty={searching ? t('documents.nothingFound') : t('documents.empty')}

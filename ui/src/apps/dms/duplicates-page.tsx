@@ -1,8 +1,8 @@
 import { useApi } from '@/lib/api'
 import type { DmsDuplicateGroup } from './documents'
-import { DuplikateView } from './duplikate-view'
+import { DuplicatesView } from './duplicates-view'
 
-export function DuplikatePage() {
+export function DuplicatesPage() {
   const groups = useApi<DmsDuplicateGroup[]>('/api/v1/duplicates', { keep: true })
-  return <DuplikateView groups={groups} />
+  return <DuplicatesView groups={groups} />
 }

@@ -271,6 +271,56 @@ export const en = {
   'quality.requiredFields': 'Required fields',
   'quality.allFields': 'All fields',
   'quality.invalid': 'Invalid',
+
+  // ---------------------------------------------------------------- settings
+  'settings.title': 'Settings',
+  'settings.description': 'Document types, the rules of the automatic recognition and the views.',
+  'settings.rules': 'Tag rules',
+  'settings.views': 'Views',
+  'settings.moveUp': 'Move {name} up',
+  'settings.moveDown': 'Move {name} down',
+  'settings.deleteName': 'Delete {name}',
+  'settings.orderSaved': 'Order saved.',
+  'settings.jsonArray': 'Must be a JSON list ([…]).',
+  'settings.jsonObject': 'Must be a JSON object ({…}).',
+  'settings.path': 'Path',
+  'settings.dir': 'Folder',
+  'settings.or': 'or',
+  'settings.rulesDescription':
+    'The rules of the automatic recognition (gaja-tag): a document whose path or folder matches gets the type, ' +
+    'properties and tags of the rule, where it has none yet. Every matching rule applies; the upper one wins. Saved in {file}.',
+  'settings.newRule': 'New rule',
+  'settings.editRule': 'Edit rule',
+  'settings.ruleHelp':
+    'Patterns are matched against the whole path or the folder, case-insensitive; * matches any text, across folders ' +
+    'too (e.g. *hetzner* or */bank/*). With path and folder patterns, both must match. Properties: a JSON object, e.g. {"vendor": "Hetzner"}.',
+  'settings.metadata': 'Properties (JSON)',
+  'settings.needPattern': 'Enter a path or a folder pattern.',
+  'settings.matches': 'Matches',
+  'settings.sets': 'Sets',
+  'settings.noRules': 'No rules yet – create one with “New rule”.',
+  'settings.ruleSaved': 'Rule “{name}” saved.',
+  'settings.ruleDeleted': 'Rule “{name}” deleted.',
+  'settings.deleteRuleTitle': 'Delete rule “{name}”?',
+  'settings.deleteRuleText': 'Values the rule has set already stay with the documents.',
+  'settings.viewsDescription':
+    'Saved filters, shown in the sidebar below “Documents”. A document is in a view if one of its rules matches; ' +
+    'a rule matches if all of its conditions do. Saved in {file}.',
+  'settings.newView': 'New view',
+  'settings.editView': 'Edit view',
+  'settings.viewHelp':
+    'The key is part of the link (lower case letters, digits, - and _). Rules: a JSON list; conditions of a rule: path / ' +
+    'dir (patterns as for the tag rules), type (type keys; "-": without a type), tags (all of them), metadata (by ' +
+    'property: a value or pattern; null: empty).',
+  'settings.viewNamePlaceholder': 'e.g. Hetzner invoices',
+  'settings.viewRules': 'Rules (JSON)',
+  'settings.duplicateKey': 'Another view has this key.',
+  'settings.conditions': 'Conditions',
+  'settings.noViews': 'No views yet – create one with “New view”.',
+  'settings.viewSaved': 'View “{name}” saved.',
+  'settings.viewDeleted': 'View “{name}” deleted.',
+  'settings.deleteViewTitle': 'Delete view “{name}”?',
+  'settings.deleteViewText': 'Only the view is deleted; its documents stay unchanged.',
 }
 
 export type Messages = typeof en

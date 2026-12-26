@@ -5,28 +5,28 @@ import { type Page, useApi } from '@/lib/api'
 import { replaceRoute, withQuery } from '@/lib/route-query'
 import { listPath, useListQuery } from '@/lib/list-query'
 import { type DmsDocument, type DmsRow, type DmsSearchResult, type DmsTag, type DmsType, type DmsView, rowOf } from './documents'
-import { type DocumentFilter, DokumenteView } from './dokumente-view'
+import { type DocumentFilter, DocumentsView } from './documents-view'
 
-export function DokumentePage() {
-  const { query, change } = useListQuery('/dokumente', 'status')
-  // view, type, tag and review filters and the search scope, also in the route's query (`/dokumente?ansicht=hetzner&typ=rechnung&tag=dach&bearbeitung=new&suche=inhalt`)
+export function DocumentsPage() {
+  const { query, change } = useListQuery('/documents', 'status')
+  // view, type, tag and review filters and the search scope, also in the route's query (`/documents?view=hetzner&type=invoice&tag=roof&review=new&scope=content`)
   const params = useQueryParams()
   const filter: DocumentFilter = {
-    typ: params.get('typ') ?? '',
+    type: params.get('type') ?? '',
     tag: params.get('tag') ?? '',
-    bearbeitung: params.get('bearbeitung') ?? '',
-    suche: params.get('suche') ?? '',
-    ansicht: params.get('ansicht') ?? '',
+    review: params.get('review') ?? '',
+    scope: params.get('scope') ?? '',
+    view: params.get('view') ?? '',
   }
   const changeFilter = React.useCallback(
-    (patch: Partial<DocumentFilter>) => replaceRoute(withQuery('/dokumente', params, patch)),
+    (patch: Partial<DocumentFilter>) => replaceRoute(withQuery('/documents', params, patch)),
     [params],
   )
 
   const q = query.q.trim()
-  // by default the plain list, whose q matches the file path only (all words); search scope 'inhalt': full text
-  const fulltext = q !== '' && filter.suche === 'inhalt'
-  const filters = { status: query.art, review: filter.bearbeitung, type: filter.typ, tag: filter.tag, view: filter.ansicht }
+  // by default the plain list, whose q matches the file path only (all words); search scope 'content': full text
+  const fulltext = q !== '' && filter.scope === 'content'
+  const filters = { status: query.filter, review: filter.review, type: filter.type, tag: filter.tag, view: filter.view }
   // with a search text: full-text search (best hits first, then path matches), else the list by path
   const list = useApi<Page<DmsDocument>>(fulltext ? null : listPath('/api/v1/documents', { q, ...filters }), { keep: true })
   const found = useApi<Page<DmsSearchResult>>(fulltext ? listPath('/api/v1/search', { q, ...filters }) : null, { keep: true })
@@ -36,7 +36,7 @@ export function DokumentePage() {
   const state = fulltext ? found : list
   const rows: DmsRow[] | undefined = fulltext ? found.data?.items.map(rowOf) : list.data?.items
   return (
-    <DokumenteView
+    <DocumentsView
       query={query}
       onQueryChange={change}
       filter={filter}

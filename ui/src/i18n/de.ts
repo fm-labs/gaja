@@ -271,4 +271,55 @@ export const de: Messages = {
   'quality.requiredFields': 'Pflichtfelder',
   'quality.allFields': 'Alle Felder',
   'quality.invalid': 'Ungültig',
+
+  // ---------------------------------------------------------------- settings
+  'settings.title': 'Einstellungen',
+  'settings.description': 'Dokumenttypen, die Regeln der automatischen Erkennung und die Ansichten.',
+  'settings.rules': 'Regeln',
+  'settings.views': 'Ansichten',
+  'settings.moveUp': '{name} nach oben',
+  'settings.moveDown': '{name} nach unten',
+  'settings.deleteName': '{name} löschen',
+  'settings.orderSaved': 'Reihenfolge gespeichert.',
+  'settings.jsonArray': 'Muss eine JSON-Liste sein ([…]).',
+  'settings.jsonObject': 'Muss ein JSON-Objekt sein ({…}).',
+  'settings.path': 'Pfad',
+  'settings.dir': 'Ordner',
+  'settings.or': 'oder',
+  'settings.rulesDescription':
+    'Die Regeln der automatischen Erkennung (gaja-tag): Ein Dokument, dessen Pfad oder Ordner passt, bekommt Typ, ' +
+    'Eigenschaften und Schlagwörter der Regel, soweit es noch keine hat. Jede passende Regel gilt; die obere gewinnt. Gespeichert in {file}.',
+  'settings.newRule': 'Neue Regel',
+  'settings.editRule': 'Regel bearbeiten',
+  'settings.ruleHelp':
+    'Muster gelten für den ganzen Pfad bzw. den Ordner, ohne Unterschied von Groß- und Kleinschreibung; * steht für ' +
+    'beliebigen Text, auch über Ordner hinweg (z. B. *hetzner* oder */bank/*). Mit Pfad- und Ordnermustern müssen ' +
+    'beide passen. Eigenschaften: ein JSON-Objekt, z. B. {"vendor": "Hetzner"}.',
+  'settings.metadata': 'Eigenschaften (JSON)',
+  'settings.needPattern': 'Bitte ein Pfad- oder Ordnermuster angeben.',
+  'settings.matches': 'Trifft zu auf',
+  'settings.sets': 'Setzt',
+  'settings.noRules': 'Noch keine Regeln – mit „Neue Regel“ anlegen.',
+  'settings.ruleSaved': 'Regel „{name}“ gespeichert.',
+  'settings.ruleDeleted': 'Regel „{name}“ gelöscht.',
+  'settings.deleteRuleTitle': 'Regel „{name}“ löschen?',
+  'settings.deleteRuleText': 'Werte, die die Regel schon gesetzt hat, bleiben bei den Dokumenten.',
+  'settings.viewsDescription':
+    'Gespeicherte Filter, in der Seitenleiste unter „Dokumente“. Ein Dokument gehört zu einer Ansicht, wenn eine ihrer ' +
+    'Regeln passt; eine Regel passt, wenn alle ihre Bedingungen zutreffen. Gespeichert in {file}.',
+  'settings.newView': 'Neue Ansicht',
+  'settings.editView': 'Ansicht bearbeiten',
+  'settings.viewHelp':
+    'Der Schlüssel ist Teil des Links (Kleinbuchstaben, Ziffern, - und _). Regeln: eine JSON-Liste; Bedingungen einer ' +
+    'Regel: path / dir (Muster wie bei den Regeln der Erkennung), type (Typ-Schlüssel; "-": ohne Typ), tags (alle davon), ' +
+    'metadata (je Eigenschaft: ein Wert oder Muster; null: leer).',
+  'settings.viewNamePlaceholder': 'z. B. Hetzner-Rechnungen',
+  'settings.viewRules': 'Regeln (JSON)',
+  'settings.duplicateKey': 'Eine andere Ansicht hat diesen Schlüssel.',
+  'settings.conditions': 'Bedingungen',
+  'settings.noViews': 'Noch keine Ansichten – mit „Neue Ansicht“ anlegen.',
+  'settings.viewSaved': 'Ansicht „{name}“ gespeichert.',
+  'settings.viewDeleted': 'Ansicht „{name}“ gelöscht.',
+  'settings.deleteViewTitle': 'Ansicht „{name}“ löschen?',
+  'settings.deleteViewText': 'Nur die Ansicht wird gelöscht; ihre Dokumente bleiben unverändert.',
 }

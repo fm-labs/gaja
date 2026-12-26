@@ -47,8 +47,8 @@ All commands take `--help`. For UI development, run `pnpm --dir ui dev` next to 
 |---|---|
 | `GAJA_DMS_DB` | `./data/gaja.db` |
 | `GAJA_DMS_CACHE` | `./data/gaja/.cache` |
-| `GAJA_DMS_VIEWS` | `./data/gaja/views.json` |
-| `GAJA_DMS_RULES` | `./data/gaja/tag-rules.json` |
+| `GAJA_DMS_VIEWS` | `./data/gaja/views.json` (edited on the settings page) |
+| `GAJA_DMS_RULES` | `./data/gaja/tag-rules.json` (the rules of `gaja-tag`; edited on the settings page) |
 | `GAJA_UI_DIR` | `ui/dist` |
 | `GAJA_INGEST_DIRS` | none (the folders the UI can index) |
 | `TIKA_URL` | `http://localhost:9998` |
