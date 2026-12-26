@@ -1,8 +1,8 @@
 # DMS (document management)
 
-The `dms` package (`../src/gaja`) ingests a folder of PDFs: it copies them into the DMS storage, extracts their text
-(two or three ways), renders thumbnails, and records every document with its texts in `data/dms.db`, where the
-texts can be searched (SQLite FTS5).
+The `gaja` package (`../src/gaja`) indexes a folder of PDFs and office files **in place**: the files are never
+copied, moved or changed. It extracts their text (two or three ways), renders thumbnails into a cache, and records
+every document (by its absolute path) with its texts in `data/gaja.db`, where the texts can be searched (SQLite FTS5).
 
 It has its own package, database and ingest CLI. The server (`uv run gaja-server`) serves the documents under `/api/v1`
 ([HTTP API](#http-api)), and the web UI lists them under `#/dokumente` with a detail page per document
@@ -11,22 +11,21 @@ to `hq.db` yet.
 
 ```mermaid
 flowchart LR
-    pdfs["PDF folder"] --> import["dms &lt;ingest_dir&gt;"]
-    import --> storage["data/dms/storage/_unsorted/<br/>copies of the PDFs"]
-    storage --> cache["data/dms/.cache/<br/>texts + thumbnails"]
-    storage --> db[("data/dms.db<br/>documents, texts, FTS")]
+    files["folder of files<br/>(indexed in place)"] --> index["gaja &lt;dir&gt;"]
+    index --> cache["data/gaja/.cache/<br/>texts + thumbnails"]
+    index --> db[("data/gaja.db<br/>documents, texts, FTS")]
     cache -- texts --> db
 ```
 
 | Module | Content |
 |---|---|
-| `dms/main.py` | CLI entry point `dms` (`dms.main:main`): walks the folder, imports each PDF, runs the passes, stores the record |
+| `gaja/ingest.py` | CLI entry point `gaja` (`gaja.ingest:main`): walks the folder, indexes each file in place, runs the passes, stores the record |
 | `dms/dmsdb.py` | `dms.db`: schema, document CRUD, texts, full-text search |
 | `dms/seed.py` | CLI `dms-seed`: the seed document types (`DOCUMENT_TYPES`: incoming and outgoing invoices, receipt, medical record …) |
 | `dms/dmsstats.py` | CLI `dms-stats`: data quality checks and stats (files on disk, counts, metadata completeness), cached as JSON |
 | `dms/tag.py` | CLI `dms-tag`: fills in type, tags and metadata by a chain of handlers (rules on path / dir from a JSON file; with `--llm-classify` / `--llm` a local LLM for the type / the metadata) |
 | `dms/dms_routes.py` | HTTP API `/api/v1/…` (FastAPI router, installed by `gaja.server`) |
-| `dms/storage.py` | The file path conventions: storage and cache directory, cache directory of a hash, thumbnail lookup, removing a storage copy / cache directory |
+| `dms/storage.py` | The cache conventions: cache directory of a hash, thumbnail lookup, removing a cache directory |
 | `dms/documents.py` | Pydantic models `Document`, `DocumentType`, `SearchHit`; the `DocumentStatus` / `TextMethod` literals |
 | `dms/pdfextract1.py` | Text via pdfplumber (falls back to OCR for scanned PDFs); OCR via pdf2image + tesseract |
 | `dms/pdfextract2.py` | Text via pypdf (plus experimental OCR / image extraction helpers) |
@@ -38,15 +37,16 @@ flowchart LR
 ## Usage
 
 ```bash
-uv run gaja ./path/to/pdfs [--storage data/gaja/storage] [--cache data/gaja/.cache]
+uv run gaja ./path/to/files [--db data/gaja.db] [--cache data/gaja/.cache]
 ```
 
 - Finds all `**/*.pdf` below the folder (recursive) and processes them one after another.
-- Default paths are relative to the working directory: storage `./data/dms/storage`, cache `./data/dms/.cache`,
-  database `./data/dms.db`. They can be set with `GAJA_DMS_STORAGE`, `GAJA_DMS_CACHE` and `GAJA_DMS_DB`;
-  storage and cache also with `--storage` / `--cache` (the server has `--dms-storage` / `--dms-cache`; the ingest
-  and the server must use the same ones).
-- Re-running is cheap for known files: passes whose cache file exists are skipped, the record is updated.
+- Default paths are relative to the working directory: cache `./data/gaja/.cache`, database `./data/gaja.db`.
+  They can be set with `GAJA_DMS_CACHE` and `GAJA_DMS_DB`, or `--cache` / `--db` (the server has the same options;
+  the ingest and the server must use the same ones).
+- Re-running is cheap for known files: a file whose size and modification time are the recorded ones keeps its
+  recorded hash (it isn't read again), passes whose cache file exists are skipped, the record is updated. A changed
+  file is hashed again and gets a new cache directory.
 - `DMS_FORCE_OCR=true` turns on pass 3 (OCR of every page, also for text PDFs); it is off by default.
 - Errors don't stop the run: they are printed, stored on the document, and listed again at the end (stderr).
 
@@ -62,16 +62,15 @@ brew install tesseract poppler
 ### Data quality (`dms-stats`)
 
 ```bash
-uv run gaja-stats [--db data/gaja.db] [--storage data/gaja/storage] [--cache data/gaja/.cache] [--no-hash] [--json] [--no-save]
+uv run gaja-stats [--db data/gaja.db] [--cache data/gaja/.cache] [--no-hash] [--json] [--no-save]
 ```
 
 `dms.dmsstats.collect` gathers the stats, `dms-stats` prints them as a report (`--json`: as JSON) and saves them to
 `<cache>/stats.json` (`--no-save`: not), where the API serves them. It exits with 1 if a file is missing or changed,
 so it can run as a check.
 
-- **Files**: every document's storage copy exists and has the recorded size and content hash (sha256; `--no-hash`
-  skips reading the files); documents without a hash; orphans: files in the storage directory no document has
-  (hidden files ignored). Each problem is listed with the document's path.
+- **Files**: every document's file exists at its indexed path and has the recorded size and content hash (sha256;
+  `--no-hash` skips reading the files); documents without a hash. Each problem is listed with the document's path.
 - **Counts**: documents by import status and by review status, documents and size by type (every type, also without documents, then the untyped ones);
   documents without an extracted text / thumbnail.
 - **Metadata**, per type, measured against its schema: the filled property values of all / of the required
@@ -168,18 +167,16 @@ value as set, so the UI shows whether the user changed it since; later runs add 
 answers). `at` is when the record last changed: a run that adds nothing and has the same notes leaves it (and the
 document) as it is, so a second run still changes nothing. The data quality stats don't count it as an unknown key.
 
-## Import
+## Indexing in place
 
-Each PDF is first copied into the storage (`_import_document`), mirroring its absolute source path below
-`data/dms/storage/_unsorted/`:
+The files are indexed where they are: a document's `path` is the file's absolute path (`dir` its folder), and every
+pass reads the file there. Gaja never copies, moves, changes or deletes a file; only the cache and the database are
+written. Moving or renaming a file makes it a new document at the next run (its cache is reused, being keyed by
+content); the old record then reports the file as missing in the data quality stats.
 
-```
-/Users/phil/scans/invoice.pdf  ->  data/dms/storage/_unsorted/Users/phil/scans/invoice.pdf
-```
-
-The copy keeps the original mtime (`shutil.copy2`). A file that already exists in the storage is not copied again,
-so a PDF changed at its source is not re-imported. All further passes and the db record work on the storage copy,
-not on the source file.
+Up to schema version 5 the ingest copied every file to `data/gaja/storage/_unsorted/<absolute source path>`. The
+upgrade to version 6 turns those stored paths back into the source paths (`_unsorted/Users/phil/scans/a.pdf` ->
+`/Users/phil/scans/a.pdf`), keeping the edited data; the old storage directory is no longer used and can be deleted.
 
 ## Ingest pipeline
 
@@ -243,12 +240,12 @@ pypdf texts are the pages joined by newlines.
   returned as pydantic models.
 - `id INTEGER PRIMARY KEY`; timestamps are ISO-8601 UTC text (`2026-12-09T09:30:00Z`).
 - `PRAGMA foreign_keys = ON`, `busy_timeout = 5000`, WAL journal.
-- The schema version is kept in `PRAGMA user_version` (currently `4`). An older database is upgraded in place on
-  connect by `dmsdb.MIGRATIONS` (from version 3: the `review` column), so the edited data is kept; the upgrade
+- The schema version is kept in `PRAGMA user_version` (currently `6`). An older database is upgraded in place on
+  connect by `dmsdb.MIGRATIONS` (from version 3: the `review` column; 4: the `tika` text method; 5: storage paths
+  back to the source paths), so the edited data is kept; the upgrade
   holds the write lock (`BEGIN IMMEDIATE`), so of the server's concurrent requests only the first one runs it. A
   database of another version is refused (`DbError`); delete it and re-ingest.
-- A document is identified by the path of its storage copy, relative to the storage directory
-  (`_unsorted/...` for `data/dms/storage/_unsorted/...`); `dir` is relative too. The content hash (sha256, hex) finds duplicates and changed
+- A document is identified by the file's absolute path; `dir` is absolute too. The content hash (sha256, hex) finds duplicates and changed
   files; it is recalculated on every ingest.
 - Documents are hard-deleted (`delete_document`); their texts go with them (`ON DELETE CASCADE`).
 
@@ -262,7 +259,7 @@ erDiagram
 
     documents {
         INTEGER id PK
-        TEXT path UK "path of the storage copy"
+        TEXT path UK "absolute path of the file"
         TEXT name "file name"
         TEXT dir "directory, no trailing slash"
         INTEGER size "bytes"
@@ -306,7 +303,7 @@ One row per file.
 | Column | Type | Notes |
 |---|---|---|
 | `id` | `INTEGER PRIMARY KEY` | |
-| `path` | `TEXT NOT NULL UNIQUE` | Path of the storage copy, relative to `data/dms/storage` (`_unsorted/...`); the upsert key |
+| `path` | `TEXT NOT NULL UNIQUE` | The file's absolute path (indexed in place); the upsert key |
 | `name` | `TEXT NOT NULL` | File name (`invoice.pdf`) |
 | `dir` | `TEXT NOT NULL` | Directory of `path` (relative, without trailing slash); indexed (`documents_dir`) |
 | `size` | `INTEGER` | File size in bytes |
@@ -485,14 +482,14 @@ document types. The file is `--dms-db` / `GAJA_DMS_DB` (default
 | `GET /api/v1/documents/{id}` | `Document` |
 | `PATCH /api/v1/documents/{id}` | Change the edited fields: body `{title, date, notes, type, tags, review, <property>: value, …}`, only the sent ones change, `null` or blank text removes one (`type: null`: no type, `tags: null`: none; `review` can't be null); a document whose review status is `new` becomes `checked` when other fields are saved without `review` (a `done` one stays done; `dmsdb.update_document` itself never changes it); any other field is a metadata property, checked against the type's schema; answers the `Document` |
 | `POST /api/v1/documents/bulk` | Change several documents: body `{ids, type?, add_tags?, remove_tags?, metadata?: {title, date, notes, <property>: value, …}}`, only the sent fields change (`type: null`: none, a `null` or blank property is removed); only the sent property values are checked against the (new) type's schema, not its required properties nor the values the documents have (unique values like an invoice number are filled in per document later); every document is checked before any is written (all or nothing; a 422 names the failing documents per field: `-1 is less than the minimum of 0 (a.pdf, b.pdf, +3)`); unknown id 404; answers `{"updated"}` |
-| `POST /api/v1/documents/delete` | Delete several documents: body `{ids}`; removes the records and their texts (all or nothing; unknown id 404), then each storage copy (only inside the storage directory; a missing one is no error) and the cache directory of a content hash no remaining document has; answers `{"deleted", "files"}` |
-| `GET /api/v1/documents/{id}/content[?download=1]` | The PDF (storage copy), `inline` or as `attachment` |
+| `POST /api/v1/documents/delete` | Remove several documents from the index: body `{ids}`; removes the records and their texts (all or nothing; unknown id 404) and the cache directory of a content hash no remaining document has; the files themselves are never touched (indexing their folder again adds them back); answers `{"deleted"}` |
+| `GET /api/v1/documents/{id}/content[?download=1]` | The file, read at its indexed path, `inline` or as `attachment` (410 if it is gone) |
 | `GET /api/v1/documents/{id}/texts` | The extracted texts, `[{"method", "text"}, …]` in method order (pdfplumber, pypdf, ocr); only the ones stored |
 | `GET /api/v1/documents/{id}/thumbnail` | The first-page thumbnail, found by convention in the cache directory of the content hash (`thumb.webp`, else `thumb.png`; `storage.thumbnail`) |
 | `GET /api/v1/documents/{id}/duplicates` | The other documents with the same content hash, by path (`find_by_hash`; `[]` without a hash) |
 | `GET /api/v1/duplicates` | `[{"content_hash", "documents": [Document, …]}, …]`: the documents sharing their content (`find_duplicates`) |
 | `GET /api/v1/stats` | The saved data quality stats (`<cache>/stats.json`, see [Data quality](#data-quality-dms-stats)); if there are none (or of an older format) they are computed without the hashes and saved |
-| `POST /api/v1/stats[?verify_hashes=1]` | Compute and save the stats (with `verify_hashes` every file is read: slow on a large storage) |
+| `POST /api/v1/stats[?verify_hashes=1]` | Compute and save the stats (with `verify_hashes` every file is read: slow for many large files) |
 | `GET /api/v1/search?q=&status=&review=&type=&tag=&limit=200` | `{"total": n, "items": [SearchResult, …]}`, see below |
 | `GET /api/v1/meta` | `{"statuses": [...], "review_statuses": [...], "text_methods": [...]}` |
 | `GET /api/v1/tags` | The tags in use: `[{"tag", "count"}, …]`, by tag |
@@ -512,14 +509,14 @@ path-only match `method`, `snippet` and `rank` are `null`. In `snippet` the matc
 characters `\x02` … `\x03` (they can't occur in the texts, unlike brackets), the UI turns them into highlights.
 `status`, `type` and `tag` filter both parts, `limit` (default 200, max. 1000) caps the whole answer.
 
-The stored paths are relative to the storage directory, and the thumbnail is looked up in the cache directory
-(`app.state.dms_storage_dir` / `dms_cache_dir`, set by `dms_routes.install` and the server options `--dms-storage` /
-`--dms-cache`, from `GAJA_DMS_STORAGE` / `GAJA_DMS_CACHE`, default `data/dms/storage` and `data/dms/.cache` relative to the working directory).
+The stored paths are absolute (the files are read where they are), and the thumbnail is looked up in the cache
+directory (`app.state.dms_cache_dir`, set by `dms_routes.install` and the server option `--cache`, from
+`GAJA_DMS_CACHE`, default `data/gaja/.cache` relative to the working directory).
 
 ## Web UI
 
 `#/dokumente` (sidebar group **DMS** → **Dokumente**, code in `../ui/src/apps/dms`) lists the documents: thumbnail
-(else the file type icon), file type icon (`components/file-type-icon.tsx`, colored by extension) and name, folder (below `storage/_unsorted/`), pages, size, modification date, the review status (**Bearbeitung**: Neu / Geprüft / Erledigt) and the import status (**Import**). A failed document shows its
+(else the file type icon), file type icon (`components/file-type-icon.tsx`, colored by extension) and name, folder (absolute), pages, size, modification date, the review status (**Bearbeitung**: Neu / Geprüft / Erledigt) and the import status (**Import**). A failed document shows its
 error text as a tooltip on the import status; a document with a title shows it instead of the name (the name below it). The
 column **Typ** shows the type and the tags; a click on a tag filters the list by it, a click on the filtered (highlighted)
 tag removes the filter.
@@ -540,8 +537,8 @@ for the selected (and shown) documents:
   (empty removes it);
 - **Bearbeitung**: the review status (Neu / Geprüft / Erledigt).
 
-- **Löschen**: after a confirmation, `POST /api/v1/documents/delete` deletes the documents with their storage
-  copies and texts (the selection is cleared).
+- **Aus Index entfernen**: after a confirmation, `POST /api/v1/documents/delete` removes the documents with their
+  texts from the index; the files stay (the selection is cleared).
 
 Only the entered values are checked, not the type's required properties: those are often unique to a document (an
 invoice number) and are filled in on the document page; **Datenqualität** shows the gaps. All or nothing: an error
@@ -562,14 +559,14 @@ through with *geändert* if the current value differs; the tags added; the notes
 PDF preview (the browser's PDF viewer in an iframe, kept loaded while another tab shows) and one tab per extracted
 text (*Text* / *Text (pypdf)* / *OCR*, as stored; "Kein Text erkannt." for an empty one). The right side stays in
 view while the left side scrolls. The header shows the
-file type icon, the title (else the file name), the status and the folder, with **Öffnen** (new tab), **Herunterladen** and **Löschen**
-(after a confirmation, as the bulk delete: the document with its storage copy and texts; then the list opens).
+file type icon, the title (else the file name), the status and the folder, with **Öffnen** (new tab), **Herunterladen** and **Aus Index entfernen**
+(after a confirmation, as in the list: the document and its texts leave the index, the file stays; then the list opens).
 
 `#/duplikate` (sidebar **DMS** → **Duplikate**) lists the documents sharing their content hash, a group per content
 (number of copies, size, start of the hash), each document with its file type icon, title / name (opens its page),
 folder, size, modification date and status; the header sums up the documents, contents and the space of the extra copies.
 Documents are selected by checkbox (a group's checkbox selects all of its documents), **Kopien auswählen** selects all
-but the first imported of each content; the selected ones are deleted as in the bulk delete of the list. A warning
+but the first imported of each content; the selected ones are removed from the index as in the list (the files stay). A warning
 shows when every document of a content is selected (none would be left).
 
 `#/datenqualitaet` (sidebar **DMS** → **Datenqualität**) shows the saved stats of [Data quality](#data-quality-dms-stats)
@@ -606,9 +603,11 @@ deleted.
   metadata checked against the schema, key rename, delete in use 409), tags and the type / tag filters, the review status (edit, bulk, filters), bulk changes (tags added / removed, only the sent values checked, all or nothing, errors naming the documents), bulk delete (files and shared cache), duplicates, the texts, PDF and thumbnail download, 404 / 410 / 422, a missing
   database answers 503 and is not created.
 - `../tests/test_dms_stats.py` (temporary database and files): file checks (missing, size / hash changed, no hash,
-  orphans, hidden files ignored, without hashes), counts by import / review status and type, metadata fill and required rates,
+  without hashes), counts by import / review status and type, metadata fill and required rates,
   complete / invalid documents, unknown keys, base fields; save / load of `stats.json`, the report, the API.
 - `../tests/test_dms_storage.py`: cache directory of a hash, thumbnail lookup (webp before png).
+- `../tests/test_ingest.py`: files indexed in place (absolute paths, nothing written next to them), the recorded
+  hash reused for an unchanged file, a changed one hashed again.
 - `../tests/test_dms_tag.py` (temporary database): rule matching (path / dir globs, case, both), the pipeline (order,
   ending the chain, only missing values filled), storing (dry run, review filter, schema errors leave the document
   unchanged, second run changes nothing), loading and checking the rules file; the LLM handler with a fake model
@@ -630,14 +629,14 @@ uv run pytest tests/test_dms_db.py tests/test_dms_routes.py tests/test_dms_seed.
 
 ## Open points
 
-- A changed source file is not re-imported (the storage copy exists), and old cache directories are not cleaned up.
-- Everything lands in `_unsorted`; there is no sorting step yet.
-- Files removed from the folder stay in the db (no cleanup run yet; `delete_document` exists).
+- Old cache directories (of changed files) are not cleaned up.
+- Files removed or moved stay in the db, reported as missing by the stats (no cleanup run yet; `delete_document`
+  exists).
 - The ingest fills no `metadata`, `type` or `tags` itself; `dms-tag` runs separately, and its rules only see the
   path; the LLM metadata (`--llm`) needs a type (from the document, a rule or `--llm-classify`). Boolean properties
   without an `x-llm-hint` tend to be filled with a guess. The edited fields are not searchable yet.
 - Schema properties of type object or array have no form field; a changed schema doesn't re-check the documents.
 - `rag.py` builds its own Chroma index from the PDFs; it could use the texts from `dms.db` instead.
-- Path matches search the whole stored path, including `_unsorted/`: the word `unsorted` matches every document
-  there.
+- Path matches search the whole absolute path: a word of a parent folder (e.g. the user name) matches every
+  document below it.
 - The web UI has no upload / import.

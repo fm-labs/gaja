@@ -1,7 +1,7 @@
 """
 Apache Tika client: MIME type detection and text (Markdown)/metadata extraction of office documents.
 
-Used by the ingest (gaja.main) for non-PDF files. Run on its own as a batch tool over a folder:
+Used by the ingest (gaja.ingest) for non-PDF files. Run on its own as a batch tool over a folder:
 
     python -m gaja.tika [root] [--only detect|extract]
 
