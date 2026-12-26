@@ -2,6 +2,7 @@ import type React from 'react'
 import { CopyIcon, FilesIcon, GaugeIcon, ShapesIcon } from '@phosphor-icons/react'
 
 import { ViewsNav } from '@/apps/dms/views-nav'
+import { t } from '@/i18n'
 
 export type NavItem = {
   title: string
@@ -16,14 +17,14 @@ export type NavGroup = {
   items: NavItem[]
 }
 
-/** Sidebar navigation; also gives the breadcrumbs their labels */
+/** Sidebar navigation; also gives the breadcrumbs their labels (in the UI language: a language change reloads the page) */
 export const navGroups: NavGroup[] = [
   {
     items: [
-      { title: 'Dokumente', path: '/dokumente', icon: <FilesIcon />, sub: <ViewsNav /> },
-      { title: 'Dokumenttypen', path: '/dokumenttypen', icon: <ShapesIcon /> },
-      { title: 'Duplikate', path: '/duplikate', icon: <CopyIcon /> },
-      { title: 'Datenqualität', path: '/datenqualitaet', icon: <GaugeIcon /> },
+      { title: t('nav.documents'), path: '/dokumente', icon: <FilesIcon />, sub: <ViewsNav /> },
+      { title: t('nav.types'), path: '/dokumenttypen', icon: <ShapesIcon /> },
+      { title: t('nav.duplicates'), path: '/duplikate', icon: <CopyIcon /> },
+      { title: t('nav.quality'), path: '/datenqualitaet', icon: <GaugeIcon /> },
     ],
   },
 ]
@@ -47,9 +48,9 @@ const segmentLabels: Record<string, string> = {}
 
 export type Crumb = { label: string; path: string }
 
-/** Breadcrumbs for a path, e.g. /dokumente/12 → Dokumente › 12 */
+/** Breadcrumbs for a path, e.g. /dokumente/12 → Documents › 12 */
 export const breadcrumbs = (path: string): Crumb[] => {
-  if (path === '/') return [{ label: 'Dokumente', path: '/' }]
+  if (path === '/') return [{ label: t('nav.documents'), path: '/' }]
   const segments = path.split('/').filter(Boolean)
   return segments.map((segment, i) => {
     const sub = '/' + segments.slice(0, i + 1).join('/')

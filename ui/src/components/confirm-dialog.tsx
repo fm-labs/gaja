@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { t } from '@/i18n'
 
 export function ConfirmDialog({
   open,
@@ -18,7 +19,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
-  cancelLabel = 'Abbrechen',
+  cancelLabel = t('common.cancel'),
   destructive = false,
   onConfirm,
 }: {

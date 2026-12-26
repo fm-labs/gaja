@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { useRoute } from '@/features/routing/route-context.ts'
 import { useApi } from '@/lib/api'
 import { RecordGate } from '@/components/record-parts'
@@ -13,7 +14,7 @@ export function DokumentPage() {
   const types = useApi<DmsType[]>('/api/v1/types')
   const tags = useApi<DmsTag[]>('/api/v1/tags')
   return (
-    <RecordGate state={doc} notFound='Dieses Dokument gibt es nicht.' back={['/dokumente', 'Alle Dokumente']}>
+    <RecordGate state={doc} notFound={t('document.notFound')} back={['/dokumente', t('documents.allDocuments')]}>
       {(d) => <DokumentView doc={d} texts={texts.data} duplicates={duplicates.data} types={types.data} tags={tags.data} />}
     </RecordGate>
   )

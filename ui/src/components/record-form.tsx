@@ -25,6 +25,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useNavigationGuard } from '@/features/routing/navigation-guard'
+import { t } from '@/i18n'
 import { type FieldSpec, type Option, useForm } from '@/lib/form'
 import { cn } from '@/lib/utils'
 
@@ -89,7 +90,7 @@ function RecordForm<T>({
   fields,
   record,
   defaults,
-  submitLabel = 'Speichern',
+  submitLabel = t('common.save'),
   onSubmit,
   onSaved,
   open,
@@ -156,7 +157,7 @@ function RecordForm<T>({
 
       {asking ? (
         <div className='flex flex-wrap items-center justify-end gap-2 border border-dashed p-2'>
-          <span className='mr-auto text-xs'>Ungespeicherte Änderungen verwerfen?</span>
+          <span className='mr-auto text-xs'>{t('common.discardQuestion')}</span>
           <Button
             type='button'
             variant='outline'
@@ -165,7 +166,7 @@ function RecordForm<T>({
               onKeep()
             }}
           >
-            Weiter bearbeiten
+            {t('common.keepEditing')}
           </Button>
           <Button
             type='button'
@@ -175,13 +176,13 @@ function RecordForm<T>({
               onDiscard()
             }}
           >
-            Verwerfen
+            {t('common.discard')}
           </Button>
         </div>
       ) : (
         <DialogFooter>
           <Button type='button' variant='outline' onClick={onCancel}>
-            Abbrechen
+            {t('common.cancel')}
           </Button>
           <Button type='submit' disabled={saving || (!isNew && !dirty)}>
             {saving && <Spinner data-icon='inline-start' />}
@@ -329,9 +330,9 @@ export function ComboField({
       isItemEqualToValue={(a: Option, b: Option) => a.value === b.value}
       limit={100}
     >
-      <ComboboxInput id={id} className='w-full' placeholder={f.placeholder ?? 'Suchen…'} showClear={selected !== null} aria-invalid={invalid} />
+      <ComboboxInput id={id} className='w-full' placeholder={f.placeholder ?? t('common.searchPlaceholder')} showClear={selected !== null} aria-invalid={invalid} />
       <ComboboxContent>
-        <ComboboxEmpty>Nichts gefunden.</ComboboxEmpty>
+        <ComboboxEmpty>{t('common.nothingFound')}</ComboboxEmpty>
         <ComboboxList>
           {(o: Option) => (
             <ComboboxItem key={o.value} value={o}>
@@ -382,13 +383,13 @@ function MultiField({
                   {o.label}
                 </ComboboxChip>
               ))}
-              <ComboboxChipsInput id={id} placeholder={list.length ? '' : (f.placeholder ?? 'Suchen…')} aria-invalid={invalid} />
+              <ComboboxChipsInput id={id} placeholder={list.length ? '' : (f.placeholder ?? t('common.searchPlaceholder'))} aria-invalid={invalid} />
             </>
           )}
         </ComboboxValue>
       </ComboboxChips>
       <ComboboxContent anchor={anchor}>
-        <ComboboxEmpty>Nichts gefunden.</ComboboxEmpty>
+        <ComboboxEmpty>{t('common.nothingFound')}</ComboboxEmpty>
         <ComboboxList>
           {(o: Option) => (
             <ComboboxItem key={o.value} value={o}>
@@ -424,7 +425,7 @@ function TagsField({
     if (tag && !tags.includes(tag)) onChange([...tags, tag].join('\n'))
     setInput('')
   }
-  const remove = (tag: string) => onChange(tags.filter((t) => t !== tag).join('\n'))
+  const remove = (tag: string) => onChange(tags.filter((x) => x !== tag).join('\n'))
 
   return (
     <div
@@ -433,10 +434,10 @@ function TagsField({
         invalid && 'border-destructive',
       )}
     >
-      {tags.map((t) => (
-        <Badge key={t} variant='secondary' className='gap-1'>
-          {t}
-          <button type='button' className='-mr-0.5 opacity-60 hover:opacity-100' aria-label={`${t} entfernen`} onClick={() => remove(t)}>
+      {tags.map((tag) => (
+        <Badge key={tag} variant='secondary' className='gap-1'>
+          {tag}
+          <button type='button' className='-mr-0.5 opacity-60 hover:opacity-100' aria-label={t('form.removeTag', { tag })} onClick={() => remove(tag)}>
             <XIcon className='size-3' />
           </button>
         </Badge>
@@ -445,7 +446,7 @@ function TagsField({
         id={id}
         list={listId}
         value={input}
-        placeholder={tags.length ? '' : (f.placeholder ?? 'Schlagwort eingeben…')}
+        placeholder={tags.length ? '' : (f.placeholder ?? t('form.tagPlaceholder'))}
         aria-invalid={invalid}
         className='h-6 min-w-24 flex-1 bg-transparent px-1 text-xs outline-none placeholder:text-muted-foreground'
         onChange={(e) => {

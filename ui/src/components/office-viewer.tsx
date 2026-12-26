@@ -1,9 +1,11 @@
 // Office files (Word, Excel, PowerPoint, OpenDocument, RTF, CSV…) drawn in the browser by office-engine: parsed in a
-// web worker, read with Range requests where the server supports them. View only; the German UI texts
+// web worker, read with Range requests where the server supports them. View only; its texts in the UI language
+// (its own are English)
 import { useTheme } from 'next-themes'
 import { DocViewer } from '@p10node/office-engine'
 import { de } from '@p10node/office-engine/locales/de'
 
+import { intlLocale, locale } from '@/i18n'
 import type { ViewerProps } from '@/lib/file-viewers'
 import { cn } from '@/lib/utils'
 
@@ -16,8 +18,8 @@ export function OfficeViewer({ src, name, title, className }: ViewerProps) {
         name={name}
         style={{ height: '100%' }}
         theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
-        strings={de}
-        locale='de-DE'
+        strings={locale() === 'de' ? de : undefined}
+        locale={intlLocale()}
         allowEdit={false}
         allowSave={false}
         allowOpen={false}

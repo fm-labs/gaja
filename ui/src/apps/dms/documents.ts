@@ -1,4 +1,5 @@
 // Documents of the DMS API (/api/v1/…), as gaja.documents.Document returns them; document types and their metadata schema
+import { t } from '@/i18n'
 import type { FieldSpec } from '@/lib/form'
 import type { DocumentStatus, ReviewStatus } from '@/lib/labels'
 
@@ -57,10 +58,12 @@ export type DmsTagging = {
   notes?: string[]
 }
 
-/** A tagging source as shown: `rule Hetzner` -> `Regel Hetzner`, `llm gemma4:latest` -> `LLM gemma4:latest` */
-export const sourceLabel = (by: string) => by.replace(/^rule /, 'Regel ').replace(/^llm\b/, 'LLM')
+/** A tagging source as shown: `rule Hetzner` -> `Rule Hetzner` (`Regel Hetzner`), `llm gemma4:latest` -> `LLM gemma4:latest` */
+export const sourceLabel = (by: string) => by.replace(/^rule /, `${t('tagging.rule')} `).replace(/^llm\b/, 'LLM')
 
-export const TAGGING_STEPS: Record<string, string> = { classify: 'Typ', metadata: 'Metadaten' }
+/** The label of an LLM step of the tagging */
+export const taggingStep = (step: string) =>
+  step === 'classify' ? t('tagging.stepClassify') : step === 'metadata' ? t('tagging.stepMetadata') : step
 
 /** Whether a value set by the tagging was changed since (by the user): compared as JSON, a removed value too */
 export const taggingChanged = (current: unknown, set: unknown) => JSON.stringify(current ?? null) !== JSON.stringify(set ?? null)

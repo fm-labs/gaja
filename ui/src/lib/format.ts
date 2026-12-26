@@ -1,8 +1,23 @@
-// Formatting for the UI (de-AT) and day keys (YYYY-MM-DD, local dates as the API stores them)
+// Formatting for the UI (in the UI language's region, i18n.intlLocale) and day keys (YYYY-MM-DD, local dates as the
+// API stores them)
+import { intlLocale } from '@/i18n'
 
-const dateFmt = new Intl.DateTimeFormat('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' })
-const timeFmt = new Intl.DateTimeFormat('de-AT', { hour: '2-digit', minute: '2-digit' })
-const shortDayFmt = new Intl.DateTimeFormat('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit' })
+export { fmtNumber } from '@/i18n'
+
+const formats = new Map<string, Intl.DateTimeFormat>()
+
+/** A date format of the UI region (made once per region and options) */
+function dateTimeFormat(options: Intl.DateTimeFormatOptions) {
+  const key = `${intlLocale()} ${JSON.stringify(options)}`
+  let f = formats.get(key)
+  if (!f) formats.set(key, (f = new Intl.DateTimeFormat(intlLocale(), options)))
+  return f
+}
+
+const dateFmt = () => dateTimeFormat({ day: '2-digit', month: '2-digit', year: 'numeric' })
+const timeFmt = () => dateTimeFormat({ hour: '2-digit', minute: '2-digit' })
+const shortDayFmt = () => dateTimeFormat({ weekday: 'short', day: '2-digit', month: '2-digit' })
+const longDayFmt = () => dateTimeFormat({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const todayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' })
 
 /** A date (`2026-11-18`) as local midnight, a timestamp (`…T09:30:00Z`) as is; null if empty or invalid */
@@ -12,39 +27,37 @@ export function parseDate(v: string | null | undefined) {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-/** 18.11.2026 */
+/** 18.11.2026 (de-AT) */
 export const fmtDate = (v: string | null | undefined) => {
   const d = parseDate(v)
-  return d ? dateFmt.format(d) : ''
+  return d ? dateFmt().format(d) : ''
 }
 
 /** 18.11.2026 09:30 */
 export const fmtDateTime = (v: string | null | undefined) => {
   const d = parseDate(v)
-  return d ? `${dateFmt.format(d)} ${timeFmt.format(d)}` : ''
+  return d ? `${dateFmt().format(d)} ${timeFmt().format(d)}` : ''
 }
 
-/** Mi., 18.11. */
+/** Mi., 18.11. (de-AT) */
 export const fmtShortDay = (v: string) => {
   const d = parseDate(v)
-  return d ? shortDayFmt.format(d) : v
+  return d ? shortDayFmt().format(d) : v
 }
-
-const longDayFmt = new Intl.DateTimeFormat('de-AT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
 /** 09:30 */
 export const fmtTime = (v: string | null | undefined) => {
   const d = parseDate(v)
-  return d ? timeFmt.format(d) : ''
+  return d ? timeFmt().format(d) : ''
 }
 
-/** Mittwoch, 18. November 2026 */
+/** Mittwoch, 18. November 2026 (de-AT) */
 export const fmtLongDay = (v: string | null | undefined) => {
   const d = parseDate(v)
-  return d ? longDayFmt.format(d) : ''
+  return d ? longDayFmt().format(d) : ''
 }
 
-/** 1,4 MB */
+/** 1,4 MB (de) / 1.4 MB (en) */
 export function fmtSize(n: number) {
   if (n < 1024) return `${n} B`
   const units = ['KB', 'MB', 'GB']
@@ -54,11 +67,8 @@ export function fmtSize(n: number) {
     v /= 1024
     i++
   }
-  return `${v.toLocaleString('de-AT', { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`
+  return `${v.toLocaleString(intlLocale(), { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`
 }
-
-/** "1 Eintrag" / "3 Einträge" */
-export const count = (n: number, one: string, many: string) => `${n.toLocaleString('de-AT')} ${n === 1 ? one : many}`
 
 /** Street, zip city of a record (fields with an optional prefix, e.g. `object_`) */
 export function address(r: object, prefix = '') {

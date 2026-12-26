@@ -4,6 +4,7 @@ import React from 'react'
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 
 import { Spinner } from '@/components/ui/spinner'
+import { t } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 /** pdf.js and its worker, loaded on first use (own chunks) */
@@ -108,7 +109,7 @@ function PdfPage({ pdf, number, width, root }: { pdf: PDFDocumentProxy; number: 
   return (
     <canvas
       ref={canvas}
-      aria-label={`Seite ${number}`}
+      aria-label={t('viewer.page', { number })}
       className='w-full bg-white shadow-sm'
       style={{ aspectRatio: base ? `${base.width} / ${base.height}` : '1 / 1.414' }}
     />

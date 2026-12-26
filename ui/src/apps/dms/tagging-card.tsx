@@ -1,29 +1,36 @@
 // The automatic tagging of a document (gaja-tag): which values a rule or the LLM set, the LLM steps that ran, the notes
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { fmtDateTime } from '@/lib/format'
-import { type DmsDocument, type DmsTagging, type DmsType, sourceLabel, TAGGING_STEPS, taggingChanged } from './documents'
+import { t } from '@/i18n'
+import { fmtDateTime, fmtNumber } from '@/lib/format'
+import { type DmsDocument, type DmsTagging, type DmsType, sourceLabel, taggingChanged, taggingStep } from './documents'
 
-const BASE_LABELS: Record<string, string> = { type: 'Dokumenttyp', title: 'Titel', date: 'Datum', notes: 'Notizen' }
+const baseLabels = (): Record<string, string> => ({
+  type: t('documents.type'),
+  title: t('document.title'),
+  date: t('document.date'),
+  notes: t('document.notes'),
+})
 
 /** The label of a field: a base field, else its title in the document's type (or any type defining it) */
 function labelOf(key: string, docType: DmsType | undefined, types: DmsType[]) {
-  if (BASE_LABELS[key]) return BASE_LABELS[key]
+  const base = baseLabels()[key]
+  if (base) return base
   const title = (t: DmsType | undefined) => t?.metadata_schema?.properties?.[key]?.title
   return title(docType) ?? types.map(title).find(Boolean) ?? key
 }
 
 function show(key: string, value: unknown, types: DmsType[]) {
   if (key === 'type') return types.find((t) => t.key === value)?.name ?? String(value)
-  if (typeof value === 'boolean') return value ? 'Ja' : 'Nein'
-  if (typeof value === 'number') return value.toLocaleString('de-AT')
+  if (typeof value === 'boolean') return value ? t('common.yes') : t('common.no')
+  if (typeof value === 'number') return fmtNumber(value)
   return String(value ?? '')
 }
 
-/** The LLM steps that ran, by model: `Typ, Metadaten (LLM gemma4:latest)` */
+/** The LLM steps that ran, by model: `Type, Metadata (LLM gemma4:latest)` */
 function stepsOf(steps: DmsTagging['steps']) {
   const byModel = new Map<string, string[]>()
-  for (const [step, by] of Object.entries(steps ?? {})) byModel.set(by, [...(byModel.get(by) ?? []), TAGGING_STEPS[step] ?? step])
+  for (const [step, by] of Object.entries(steps ?? {})) byModel.set(by, [...(byModel.get(by) ?? []), taggingStep(step)])
   return [...byModel].map(([by, names]) => `${names.join(', ')} (${sourceLabel(by)})`).join('; ')
 }
 
@@ -38,10 +45,10 @@ export function TaggingCard({ doc, types }: { doc: DmsDocument; types: DmsType[]
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Automatische Erkennung</CardTitle>
+        <CardTitle>{t('tagging.title')}</CardTitle>
         <CardDescription>
-          Zuletzt geändert {fmtDateTime(record.at)}
-          {steps && <> · LLM-Schritte: {steps}</>}
+          {t('tagging.changedAt', { time: fmtDateTime(record.at) })}
+          {steps && <> · {t('tagging.llmSteps', { steps })}</>}
         </CardDescription>
       </CardHeader>
       <CardContent className='grid gap-4'>
@@ -54,7 +61,7 @@ export function TaggingCard({ doc, types }: { doc: DmsDocument; types: DmsType[]
                   <dt className='text-xs text-muted-foreground'>{labelOf(key, docType, types)}</dt>
                   <dd className={changed ? 'break-all text-muted-foreground line-through' : 'break-all'}>{show(key, value, types)}</dd>
                   <dd className='ml-auto flex gap-1'>
-                    {changed && <Badge variant='outline'>geändert</Badge>}
+                    {changed && <Badge variant='outline'>{t('tagging.edited')}</Badge>}
                     <Badge variant='secondary'>{sourceLabel(by)}</Badge>
                   </dd>
                 </div>
@@ -64,18 +71,18 @@ export function TaggingCard({ doc, types }: { doc: DmsDocument; types: DmsType[]
         )}
         {tags.length > 0 && (
           <div className='grid gap-1'>
-            <span className='text-xs text-muted-foreground'>Schlagwörter</span>
+            <span className='text-xs text-muted-foreground'>{t('document.tags')}</span>
             <div className='flex flex-wrap gap-1'>
-              {tags.map(([t, by]) => (
-                <Badge key={t} variant='outline' title={sourceLabel(by)}>
-                  {t}
+              {tags.map(([tag, by]) => (
+                <Badge key={tag} variant='outline' title={sourceLabel(by)}>
+                  {tag}
                   <span className='text-muted-foreground'>· {sourceLabel(by)}</span>
                 </Badge>
               ))}
             </div>
           </div>
         )}
-        {!fields.length && !tags.length && <p className='text-sm text-muted-foreground'>Nichts erkannt.</p>}
+        {!fields.length && !tags.length && <p className='text-sm text-muted-foreground'>{t('tagging.nothing')}</p>}
         {record.notes && record.notes.length > 0 && (
           <ul className='grid gap-1 text-xs text-muted-foreground'>
             {record.notes.map((n) => (

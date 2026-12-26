@@ -1,7 +1,9 @@
 // Fetch wrapper for the API (same origin; the Vite dev server proxies /api)
 import React from 'react'
 
-import { germanDetail } from './api-messages'
+import { t } from '@/i18n'
+
+import { localizeDetail } from './api-messages'
 
 /** An API answer with an error status; `detail` is the API's own message, `fields` the validation errors by field */
 export class ApiError extends Error {
@@ -24,7 +26,7 @@ type ValidationError = { msg?: string; loc?: (string | number)[] }
 /** FastAPI's `detail`: a string, or a list of validation errors */
 export function detailOf(data: unknown, fallback: string) {
   const detail = (data as { detail?: unknown } | null)?.detail
-  if (typeof detail === 'string') return germanDetail(detail)
+  if (typeof detail === 'string') return localizeDetail(detail)
   if (Array.isArray(detail)) return detail.map((d: ValidationError) => d.msg ?? JSON.stringify(d)).join('; ')
   return detail === undefined ? fallback : JSON.stringify(detail)
 }
@@ -55,7 +57,7 @@ async function request(path: string, { method = 'GET', body, signal }: Init = {}
     })
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err
-    throw new ApiError(0, 'Server nicht erreichbar')
+    throw new ApiError(0, t('api.unreachable'))
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null)

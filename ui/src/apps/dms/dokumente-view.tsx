@@ -1,7 +1,7 @@
 // The list of the DMS documents: thumbnail, file type icon, title / name (opens the document page), type and tags, folder, pages, size,
 // date, review status; the documents of a view (gaja.views, ?ansicht=) under its name;
 // while searching the best text hits first, each with its snippet; selected rows get bulk actions (dokumente-bulk);
-// "Ordner importieren" indexes the configured folders (ingest-panel)
+// "Import folders" indexes the configured folders (ingest-panel)
 import React from 'react'
 import { ArrowClockwiseIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
 
@@ -11,9 +11,10 @@ import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { t } from '@/i18n'
 import { errorMessage } from '@/lib/api'
-import { count, fmtDateTime, fmtSize } from '@/lib/format'
-import { DOCUMENT_STATUSES, labelOf, optionsOf, REVIEW_STATUSES } from '@/lib/labels'
+import { fmtDateTime, fmtNumber, fmtSize } from '@/lib/format'
+import { documentStatuses, labelOf, optionsOf, REVIEW_STATUS_VALUES, reviewStatuses } from '@/lib/labels'
 import type { ListQuery } from '@/lib/list-query'
 import {
   type DmsDocument,
@@ -36,8 +37,6 @@ import { useIngest } from './use-ingest'
 
 /** The view (key), type (key), tag and review status filters, '' = all; the search scope: '' = file path only, 'inhalt' = content and path */
 export type DocumentFilter = { typ: string; tag: string; bearbeitung: string; suche: string; ansicht: string }
-
-const SEARCH_SCOPES = [{ value: 'inhalt', label: 'Inhalt & Pfad' }]
 
 type Props = {
   query: ListQuery
@@ -91,13 +90,13 @@ function Thumbnail({ doc }: { doc: DmsDocument }) {
 
 /** The review status: new outlined (still to do), checked secondary, done default */
 export function ReviewBadge({ doc }: { doc: DmsDocument }) {
-  return <Badge variant={doc.review === 'done' ? 'default' : doc.review === 'checked' ? 'secondary' : 'outline'}>{labelOf(REVIEW_STATUSES, doc.review)}</Badge>
+  return <Badge variant={doc.review === 'done' ? 'default' : doc.review === 'checked' ? 'secondary' : 'outline'}>{labelOf(reviewStatuses(), doc.review)}</Badge>
 }
 
 export function StatusBadge({ doc }: { doc: DmsDocument }) {
   const badge = (
     <Badge variant={doc.status === 'error' ? 'destructive' : doc.status === 'ok' ? 'secondary' : 'outline'}>
-      {labelOf(DOCUMENT_STATUSES, doc.status)}
+      {labelOf(documentStatuses(), doc.status)}
     </Badge>
   )
   if (!doc.error) return badge
@@ -114,7 +113,7 @@ const columnsOf = (types: DmsType[] | undefined, tag: string, onTag: (tag: strin
   { key: 'thumb', header: '', cell: (d) => <Thumbnail doc={d} />, className: 'w-14' },
   {
     key: 'name',
-    header: 'Name',
+    header: t('common.name'),
     cell: (d) => (
       <div className='flex items-start gap-2.5'>
         <FileTypeIcon name={d.name} className='h-6' />
@@ -137,25 +136,25 @@ const columnsOf = (types: DmsType[] | undefined, tag: string, onTag: (tag: strin
   },
   {
     key: 'type',
-    header: 'Typ',
+    header: t('common.type'),
     cell: (d) => (
       <div className='flex flex-wrap items-center gap-1'>
         {d.type && <span className='mr-1'>{typeOf(d, types)?.name ?? d.type}</span>}
-        {d.tags.map((t) => (
+        {d.tags.map((tg) => (
           <Badge
-            key={t}
-            variant={t === tag ? 'secondary' : 'outline'}
+            key={tg}
+            variant={tg === tag ? 'secondary' : 'outline'}
             className='cursor-pointer hover:bg-muted'
             render={
               <button
                 type='button'
-                title={t === tag ? 'Filter entfernen' : `Nach „${t}“ filtern`}
-                aria-pressed={t === tag}
-                onClick={() => onTag(t === tag ? '' : t)}
+                title={tg === tag ? t('documents.removeFilter') : t('documents.filterTag', { tag: tg })}
+                aria-pressed={tg === tag}
+                onClick={() => onTag(tg === tag ? '' : tg)}
               />
             }
           >
-            {t}
+            {tg}
           </Badge>
         ))}
       </div>
@@ -163,16 +162,16 @@ const columnsOf = (types: DmsType[] | undefined, tag: string, onTag: (tag: strin
     sort: (d) => (d.type ? (typeOf(d, types)?.name ?? d.type) : null),
     className: 'hidden whitespace-normal lg:table-cell',
   },
-  { key: 'folder', header: 'Ordner', cell: (d) => <span className='break-all'>{folderOf(d)}</span>, sort: (d) => d.dir, className: 'hidden whitespace-normal md:table-cell' },
-  { key: 'pages', header: 'Seiten', cell: (d) => d.page_count?.toLocaleString('de-AT'), sort: (d) => d.page_count, align: 'right', className: 'hidden sm:table-cell' },
-  { key: 'size', header: 'Größe', cell: (d) => (d.size === null ? '' : fmtSize(d.size)), sort: (d) => d.size, align: 'right', className: 'hidden sm:table-cell' },
-  { key: 'mtime', header: 'Geändert', cell: (d) => fmtDateTime(d.mtime), sort: (d) => d.mtime, className: 'hidden lg:table-cell' },
-  { key: 'review', header: 'Bearbeitung', cell: (d) => <ReviewBadge doc={d} />, sort: (d) => Object.keys(REVIEW_STATUSES).indexOf(d.review) },
+  { key: 'folder', header: t('common.folder'), cell: (d) => <span className='break-all'>{folderOf(d)}</span>, sort: (d) => d.dir, className: 'hidden whitespace-normal md:table-cell' },
+  { key: 'pages', header: t('common.pages'), cell: (d) => (d.page_count === null ? '' : fmtNumber(d.page_count)), sort: (d) => d.page_count, align: 'right', className: 'hidden sm:table-cell' },
+  { key: 'size', header: t('common.size'), cell: (d) => (d.size === null ? '' : fmtSize(d.size)), sort: (d) => d.size, align: 'right', className: 'hidden sm:table-cell' },
+  { key: 'mtime', header: t('common.modified'), cell: (d) => fmtDateTime(d.mtime), sort: (d) => d.mtime, className: 'hidden lg:table-cell' },
+  { key: 'review', header: t('documents.review'), cell: (d) => <ReviewBadge doc={d} />, sort: (d) => REVIEW_STATUS_VALUES.indexOf(d.review) },
   {
     key: 'download',
     header: '',
     cell: (d) => (
-      <Button variant='ghost' size='icon-sm' nativeButton={false} aria-label={`${d.name} herunterladen`} render={<a href={documentUrl(d, true)} />}>
+      <Button variant='ghost' size='icon-sm' nativeButton={false} aria-label={t('documents.downloadName', { name: d.name })} render={<a href={documentUrl(d, true)} />}>
         <DownloadSimpleIcon />
       </Button>
     ),
@@ -183,7 +182,7 @@ const columnsOf = (types: DmsType[] | undefined, tag: string, onTag: (tag: strin
 export function DokumenteView({ query, onQueryChange, filter, onFilterChange, rows, types, tags, views, total, error, onRetry }: Props) {
   const columns = React.useMemo(() => columnsOf(types, filter.tag, (tag) => onFilterChange({ tag })), [types, filter.tag, onFilterChange])
   const searching = Boolean(query.q || query.art || filter.typ || filter.tag || filter.bearbeitung || filter.ansicht)
-  const typeOptions = [{ value: NO_TYPE, label: 'Ohne Typ' }, ...(types ?? []).map((t) => ({ value: t.key, label: t.name }))]
+  const typeOptions = [{ value: NO_TYPE, label: t('common.noType') }, ...(types ?? []).map((t) => ({ value: t.key, label: t.name }))]
   const tagOptions = (tags ?? []).map((t) => ({ value: t.tag, label: `${t.tag} (${t.count})` }))
   const viewOptions = (views ?? []).map((v) => ({ value: v.key, label: v.name }))
   const view = views?.find((v) => v.key === filter.ansicht)
@@ -194,8 +193,8 @@ export function DokumenteView({ query, onQueryChange, filter, onFilterChange, ro
   return (
     <>
       <PageHeader
-        title={view?.name ?? 'Dokumente'}
-        description={view ? (view.description ?? 'Ansicht der Dokumente') : 'PDF- und Office-Dokumente aus dem DMS.'}
+        title={view?.name ?? t('nav.documents')}
+        description={view ? (view.description ?? t('documents.viewDescription')) : t('documents.description')}
         actions={<IngestButton ingest={ingest} />}
       />
       <div className='space-y-3'>
@@ -203,24 +202,24 @@ export function DokumenteView({ query, onQueryChange, filter, onFilterChange, ro
         <DataTableToolbar
           search={query.q}
           onSearchChange={(q) => onQueryChange({ q })}
-          placeholder={filter.suche === 'inhalt' ? 'Inhalt, Dateiname, Ordner …' : 'Dateiname, Ordner …'}
-          count={total === undefined ? undefined : count(total, 'Dokument', 'Dokumente')}
+          placeholder={filter.suche === 'inhalt' ? t('documents.searchContent') : t('documents.searchPath')}
+          count={total === undefined ? undefined : t('count.documents', { count: total })}
         >
           {(viewOptions.length > 0 || filter.ansicht) && (
-            <FilterSelect label='Ansicht' all='Alle Dokumente' options={viewOptions} value={filter.ansicht} onChange={(ansicht) => onFilterChange({ ansicht })} />
+            <FilterSelect label={t('documents.view')} all={t('documents.allDocuments')} options={viewOptions} value={filter.ansicht} onChange={(ansicht) => onFilterChange({ ansicht })} />
           )}
-          <FilterSelect label='Suchbereich' all='Nur Dateipfad' options={SEARCH_SCOPES} value={filter.suche} onChange={(suche) => onFilterChange({ suche })} />
+          <FilterSelect label={t('documents.scope')} all={t('documents.scopePath')} options={[{ value: 'inhalt', label: t('documents.scopeContent') }]} value={filter.suche} onChange={(suche) => onFilterChange({ suche })} />
           <FilterSelect
-            label='Bearbeitung'
-            all='Alle Bearbeitungsstände'
-            options={optionsOf(REVIEW_STATUSES)}
+            label={t('documents.review')}
+            all={t('documents.allReview')}
+            options={optionsOf(reviewStatuses())}
             value={filter.bearbeitung}
             onChange={(bearbeitung) => onFilterChange({ bearbeitung })}
           />
-          <FilterSelect label='Importstatus' all='Alle Importstatus' options={optionsOf(DOCUMENT_STATUSES)} value={query.art} onChange={(art) => onQueryChange({ art })} />
-          <FilterSelect label='Dokumenttyp' all='Alle Typen' options={typeOptions} value={filter.typ} onChange={(typ) => onFilterChange({ typ })} />
+          <FilterSelect label={t('documents.importStatus')} all={t('documents.allImportStatus')} options={optionsOf(documentStatuses())} value={query.art} onChange={(art) => onQueryChange({ art })} />
+          <FilterSelect label={t('documents.type')} all={t('documents.allTypes')} options={typeOptions} value={filter.typ} onChange={(typ) => onFilterChange({ typ })} />
           {(tagOptions.length > 0 || filter.tag) && (
-            <FilterSelect label='Schlagwort' all='Alle Schlagwörter' options={tagOptions} value={filter.tag} onChange={(tag) => onFilterChange({ tag })} />
+            <FilterSelect label={t('documents.tag')} all={t('documents.allTags')} options={tagOptions} value={filter.tag} onChange={(tag) => onFilterChange({ tag })} />
           )}
         </DataTableToolbar>
         {selectedDocs.length > 0 && <BulkBar docs={selectedDocs} types={types ?? []} tags={tags ?? []} onClear={() => setSelected(new Set())} />}
@@ -229,7 +228,7 @@ export function DokumenteView({ query, onQueryChange, filter, onFilterChange, ro
             <span className='text-destructive'>{errorMessage(error)}</span>
             <Button variant='outline' size='sm' className='ml-auto' onClick={onRetry}>
               <ArrowClockwiseIcon data-icon='inline-start' />
-              Erneut versuchen
+              {t('common.retry')}
             </Button>
           </div>
         ) : (
@@ -240,7 +239,7 @@ export function DokumenteView({ query, onQueryChange, filter, onFilterChange, ro
             rowHref={(d) => `/dokumente/${d.id}`}
             selected={selected}
             onSelectedChange={setSelected}
-            empty={searching ? 'Nichts gefunden – Suche oder Filter ändern.' : 'Noch keine Dokumente – mit „Ordner importieren“ oder `gaja-ingest <ordner>` importieren.'}
+            empty={searching ? t('documents.nothingFound') : t('documents.empty')}
           />
         )}
       </div>

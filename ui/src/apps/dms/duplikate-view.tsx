@@ -1,6 +1,6 @@
 // The DMS documents sharing their content (content hash) with others: a group per content, each document with its
 // file type icon, title / name (opens the document page), folder, size, modification date and status. Selected
-// documents can be deleted (dokumente-bulk); "Kopien auswählen" selects all but the first imported of each content
+// documents can be deleted (dokumente-bulk); "Select copies" selects all but the first imported of each content
 import React from 'react'
 import { ArrowClockwiseIcon, ChecksIcon, WarningIcon } from '@phosphor-icons/react'
 
@@ -10,8 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { t } from '@/i18n'
 import { type ApiState, errorMessage } from '@/lib/api'
-import { count, fmtDateTime, fmtSize } from '@/lib/format'
+import { fmtDateTime, fmtSize } from '@/lib/format'
 import { type DmsDuplicateGroup, folderOf, titleOf } from './documents'
 import { BulkBar } from './dokumente-bulk'
 import { StatusBadge } from './dokumente-view'
@@ -20,7 +21,11 @@ import { StatusBadge } from './dokumente-view'
 function summaryOf(groups: DmsDuplicateGroup[]) {
   const docs = groups.reduce((n, g) => n + g.documents.length, 0)
   const extra = groups.reduce((n, g) => n + (g.documents.length - 1) * (g.documents[0].size ?? 0), 0)
-  return `${count(docs, 'Dokument', 'Dokumente')} mit ${count(groups.length, 'Inhalt', 'Inhalten')}; die Kopien belegen ${fmtSize(extra)}.`
+  return t('duplicates.summary', {
+    documents: t('count.documents', { count: docs }),
+    groups: t('duplicates.groups', { count: groups.length }),
+    size: fmtSize(extra),
+  })
 }
 
 type Selection = ReadonlySet<number>
@@ -50,21 +55,21 @@ function Group({ group, selected, onSelectedChange }: GroupProps) {
       <TableRow className='bg-muted/50 hover:bg-muted/50'>
         <TableCell className='w-8'>
           <Checkbox
-            aria-label='Alle Kopien dieses Inhalts auswählen'
+            aria-label={t('duplicates.selectGroup')}
             checked={n === ids.length}
             indeterminate={n > 0 && n < ids.length}
             onCheckedChange={(on) => onSelectedChange(toggled(selected, ids, on))}
           />
         </TableCell>
         <TableCell colSpan={5} className='text-xs text-muted-foreground'>
-          {count(group.documents.length, 'Kopie', 'Kopien')}
+          {t('duplicates.copies', { count: group.documents.length })}
           {first.size !== null && ` · ${fmtSize(first.size)}`} · SHA-256 <code>{group.content_hash.slice(0, 12)}…</code>
         </TableCell>
       </TableRow>
       {group.documents.map((d) => (
         <TableRow key={d.id} data-state={selected.has(d.id) ? 'selected' : undefined}>
           <TableCell className='w-8'>
-            <Checkbox aria-label={`${d.name} auswählen`} checked={selected.has(d.id)} onCheckedChange={(on) => onSelectedChange(toggled(selected, [d.id], on))} />
+            <Checkbox aria-label={t('duplicates.selectName', { name: d.name })} checked={selected.has(d.id)} onCheckedChange={(on) => onSelectedChange(toggled(selected, [d.id], on))} />
           </TableCell>
           <TableCell className='whitespace-normal'>
             <div className='flex items-start gap-2.5'>
@@ -101,13 +106,13 @@ export function DuplikateView({ groups: { data, error, reload } }: { groups: Api
   return (
     <>
       <PageHeader
-        title='Duplikate'
-        description={data?.length ? summaryOf(data) : 'Dokumente mit demselben Inhalt (gleicher SHA-256).'}
+        title={t('nav.duplicates')}
+        description={data?.length ? summaryOf(data) : t('duplicates.description')}
         actions={
           data?.length ? (
             <Button variant='outline' onClick={() => setSelected(copiesOf(data))}>
               <ChecksIcon data-icon='inline-start' />
-              Kopien auswählen
+              {t('duplicates.selectCopies')}
             </Button>
           ) : undefined
         }
@@ -118,7 +123,7 @@ export function DuplikateView({ groups: { data, error, reload } }: { groups: Api
           {lost > 0 && (
             <p className='flex items-center gap-2 text-sm text-destructive'>
               <WarningIcon className='shrink-0' />
-              Von {count(lost, 'Inhalt', 'Inhalten')} sind alle Dokumente ausgewählt – nach dem Entfernen ist davon keines mehr im Index.
+              {t('duplicates.lost', { groups: t('duplicates.groups', { count: lost }) })}
             </p>
           )}
         </div>
@@ -128,7 +133,7 @@ export function DuplikateView({ groups: { data, error, reload } }: { groups: Api
           <span className='text-destructive'>{errorMessage(error)}</span>
           <Button variant='outline' size='sm' className='ml-auto' onClick={reload}>
             <ArrowClockwiseIcon data-icon='inline-start' />
-            Erneut versuchen
+            {t('common.retry')}
           </Button>
         </div>
       ) : !data ? (
@@ -138,20 +143,20 @@ export function DuplikateView({ groups: { data, error, reload } }: { groups: Api
           ))}
         </div>
       ) : data.length === 0 ? (
-        <p className='border border-dashed p-3 text-sm text-muted-foreground'>Keine Duplikate – jeder Inhalt kommt nur einmal vor.</p>
+        <p className='border border-dashed p-3 text-sm text-muted-foreground'>{t('duplicates.none')}</p>
       ) : (
         <div className='border'>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className='w-8'>
-                  <span className='sr-only'>Auswahl</span>
+                  <span className='sr-only'>{t('duplicates.selection')}</span>
                 </TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead className='hidden md:table-cell'>Ordner</TableHead>
-                <TableHead className='hidden text-right sm:table-cell'>Größe</TableHead>
-                <TableHead className='hidden lg:table-cell'>Geändert</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>{t('common.name')}</TableHead>
+                <TableHead className='hidden md:table-cell'>{t('common.folder')}</TableHead>
+                <TableHead className='hidden text-right sm:table-cell'>{t('common.size')}</TableHead>
+                <TableHead className='hidden lg:table-cell'>{t('common.modified')}</TableHead>
+                <TableHead>{t('common.status')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

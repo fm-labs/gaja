@@ -4,6 +4,7 @@ import { ArrowClockwiseIcon, ArrowLeftIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { t } from '@/i18n'
 import { ApiError, type ApiState, errorMessage } from '@/lib/api'
 
 type GateProps<T> = {
@@ -27,7 +28,7 @@ export function RecordGate<T>({ state: { data, error, reload }, notFound, back: 
           {!missing && (
             <Button variant='outline' size='sm' onClick={reload}>
               <ArrowClockwiseIcon data-icon='inline-start' />
-              Erneut versuchen
+              {t('common.retry')}
             </Button>
           )}
           <Button variant='outline' size='sm' nativeButton={false} render={<a href={`#${backPath}`} />}>

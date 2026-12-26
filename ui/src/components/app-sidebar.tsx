@@ -21,12 +21,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            {/* JPEG without transparency: on a light background in dark mode; hidden when collapsed */}
-            <a
-              href='#/'
-              className='block rounded-md px-2 py-1.5 group-data-[collapsible=icon]:hidden _dark:bg-white'
-            >
-              <img src='/logo.png' alt='Gaja' className='h-8 w-auto' />
+            {/* the app title; hidden when the sidebar is collapsed to icons */}
+            <a href='#/' className='block px-2 py-1.5 text-xl font-semibold tracking-tight group-data-[collapsible=icon]:hidden'>
+              Gaja
             </a>
           </SidebarMenuItem>
         </SidebarMenu>

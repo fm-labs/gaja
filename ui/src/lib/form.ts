@@ -1,6 +1,8 @@
 // Forms for API records: field specs, record ↔ form values, payload for POST / PATCH, useForm
 import React from 'react'
 
+import { t } from '@/i18n'
+
 import { ApiError, errorMessage } from './api'
 import { toLocalInput } from './format'
 
@@ -25,6 +27,8 @@ export type FieldSpec = {
   rows?: number
   /** textarea: monospace, e.g. for JSON */
   code?: boolean
+  /** a select of 'true' / 'false' standing in for a switch (the payload's value is turned back into a boolean) */
+  yesNo?: boolean
 }
 
 /** Input values: text for inputs and selects ('' = none; a multi choice as `3,5`, tags one per line), boolean for switches */
@@ -66,8 +70,8 @@ export function validate(fields: FieldSpec[], values: FormValues) {
   const errors: Record<string, string> = {}
   for (const f of fields) {
     const v = fromFormValue(f, values[f.name])
-    if (f.required && v === null) errors[f.name] = 'Bitte ausfüllen.'
-    else if (typeof v === 'number' && !Number.isFinite(v)) errors[f.name] = 'Keine gültige Zahl.'
+    if (f.required && v === null) errors[f.name] = t('form.required')
+    else if (typeof v === 'number' && !Number.isFinite(v)) errors[f.name] = t('form.invalidNumber')
   }
   return errors
 }

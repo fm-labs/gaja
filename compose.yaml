@@ -17,6 +17,12 @@ services:
       - ${GAJA_DOCUMENTS:-./data/client0/files}:/documents:ro
     depends_on:
       - tika
+    develop:
+      watch:
+        - path: ui
+          action: rebuild
+        - path: src
+          action: rebuild
 
   tika:
     image: apache/tika:latest

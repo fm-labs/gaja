@@ -1,6 +1,7 @@
 // An area that takes files dropped onto it (from the desktop), with a dashed outline while dragging over it
 import React from 'react'
 
+import { t } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
@@ -8,7 +9,7 @@ const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? [])
 export function DropZone({
   onFiles,
   disabled = false,
-  hint = 'Dateien hier ablegen',
+  hint = t('dropZone.hint'),
   className,
   children,
 }: {

@@ -10,30 +10,34 @@ import { PageHeader } from '@/components/page-header'
 import { RecordFormDialog } from '@/components/record-form'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { t } from '@/i18n'
 import { api, ApiError, type ApiState, errorMessage, invalidate } from '@/lib/api'
+import { fmtNumber } from '@/lib/format'
 import type { FieldSpec } from '@/lib/form'
 import { type DmsType, type JsonSchema, schemaFields } from './documents'
 
-const FIELDS: FieldSpec[] = [
-  { name: 'name', label: 'Name', required: true, placeholder: 'z. B. Rechnung' },
-  { name: 'key', label: 'Schlüssel', required: true, placeholder: 'z. B. rechnung' },
-  { name: 'description', label: 'Beschreibung', type: 'textarea', wide: true },
-  { name: 'metadata_schema', label: 'Eigenschaften (JSON Schema)', type: 'textarea', wide: true, rows: 14, code: true },
+const fields = (): FieldSpec[] => [
+  { name: 'name', label: t('common.name'), required: true, placeholder: t('types.namePlaceholder') },
+  { name: 'key', label: t('types.key'), required: true, placeholder: t('types.keyPlaceholder') },
+  { name: 'description', label: t('types.typeDescription'), type: 'textarea', wide: true },
+  { name: 'metadata_schema', label: t('types.schema'), type: 'textarea', wide: true, rows: 14, code: true },
 ]
 
-const EXAMPLE_SCHEMA = `{
-  "type": "object",
-  "properties": {
-    "lieferant": { "type": "string", "title": "Lieferant" },
-    "betrag": { "type": "number", "title": "Betrag" },
-    "bezahlt": { "type": "boolean", "title": "Bezahlt" }
-  },
-  "required": ["lieferant"]
-}`
-
-const SCHEMA_HELP =
-  'Typen: string (format date / email / textarea, enum für eine Auswahl), number, integer, boolean. ' +
-  '„title“ ist die Beschriftung im Formular. Nicht erlaubt: title, date, notes, type, tags.'
+/** The schema a new type starts with, its titles in the UI language */
+const exampleSchema = () =>
+  JSON.stringify(
+    {
+      type: 'object',
+      properties: {
+        vendor: { type: 'string', title: t('types.exampleVendor') },
+        amount: { type: 'number', title: t('types.exampleAmount') },
+        paid: { type: 'boolean', title: t('types.examplePaid') },
+      },
+      required: ['vendor'],
+    },
+    null,
+    2,
+  )
 
 /** The schema from the form's text; an error at the field if it isn't JSON */
 function parseSchema(text: unknown): JsonSchema | null {
@@ -41,23 +45,25 @@ function parseSchema(text: unknown): JsonSchema | null {
   try {
     return JSON.parse(text) as JsonSchema
   } catch {
-    throw new ApiError(422, 'Kein gültiges JSON.', { metadata_schema: 'Kein gültiges JSON.' })
+    throw new ApiError(422, t('types.invalidJson'), { metadata_schema: t('types.invalidJson') })
   }
 }
 
 /** Create (record null) or edit a document type; PUT sends the whole type */
 function TypeFormDialog({ open, onOpenChange, record }: { open: boolean; onOpenChange: (open: boolean) => void; record: DmsType | null }) {
   const values = record && { ...record, metadata_schema: record.metadata_schema ? JSON.stringify(record.metadata_schema, null, 2) : '' }
+  const spec = React.useMemo(() => fields(), [])
+  const defaults = React.useMemo(() => ({ metadata_schema: exampleSchema() }), [])
   return (
     <RecordFormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={record ? 'Dokumenttyp bearbeiten' : 'Neuer Dokumenttyp'}
-      description={`Der Schlüssel wird beim Dokument gespeichert (Kleinbuchstaben, Ziffern, - und _). ${SCHEMA_HELP}`}
-      fields={FIELDS}
+      title={record ? t('types.edit') : t('types.new')}
+      description={t('types.help')}
+      fields={spec}
       record={values}
-      defaults={{ metadata_schema: EXAMPLE_SCHEMA }}
-      submitLabel={record ? 'Speichern' : 'Anlegen'}
+      defaults={defaults}
+      submitLabel={record ? t('common.save') : t('common.create')}
       onSubmit={async (payload) => {
         const body = { ...values, ...payload }
         const type = { key: body.key, name: body.name, description: body.description ?? null, metadata_schema: parseSchema(body.metadata_schema) }
@@ -65,8 +71,8 @@ function TypeFormDialog({ open, onOpenChange, record }: { open: boolean; onOpenC
         invalidate()
         return saved
       }}
-      onSaved={(t) => {
-        toast.success(record ? 'Gespeichert.' : `Dokumenttyp „${t.name}“ angelegt.`)
+      onSaved={(x) => {
+        toast.success(record ? t('common.saved') : t('types.created', { name: x.name }))
         onOpenChange(false)
       }}
     />
@@ -74,17 +80,17 @@ function TypeFormDialog({ open, onOpenChange, record }: { open: boolean; onOpenC
 }
 
 /** The labels of the type's properties */
-const propertyLabels = (t: DmsType) => schemaFields(t.metadata_schema).map((f) => f.label)
+const propertyLabels = (x: DmsType) => schemaFields(x.metadata_schema).map((f) => f.label)
 
 export function DokumenttypenView({ list }: { list: ApiState<DmsType[]> }) {
   // dialog: null = closed, 'new', or the type to edit
   const [edit, setEdit] = React.useState<DmsType | 'new' | null>(null)
   const [remove, setRemove] = React.useState<DmsType | null>(null)
 
-  const del = async (t: DmsType) => {
+  const del = async (x: DmsType) => {
     try {
-      await api(`/api/v1/types/${t.id}`, { method: 'DELETE' })
-      toast.success(`Dokumenttyp „${t.name}“ gelöscht.`)
+      await api(`/api/v1/types/${x.id}`, { method: 'DELETE' })
+      toast.success(t('types.deleted', { name: x.name }))
       invalidate()
     } catch (err) {
       toast.error(errorMessage(err))
@@ -92,44 +98,44 @@ export function DokumenttypenView({ list }: { list: ApiState<DmsType[]> }) {
   }
 
   const columns: Column<DmsType>[] = [
-    { key: 'name', header: 'Name', cell: (t) => <span className='font-medium'>{t.name}</span>, sort: (t) => t.name },
-    { key: 'key', header: 'Schlüssel', cell: (t) => <code className='text-xs'>{t.key}</code>, sort: (t) => t.key, className: 'hidden sm:table-cell' },
+    { key: 'name', header: t('common.name'), cell: (x) => <span className='font-medium'>{x.name}</span>, sort: (x) => x.name },
+    { key: 'key', header: t('types.key'), cell: (x) => <code className='text-xs'>{x.key}</code>, sort: (x) => x.key, className: 'hidden sm:table-cell' },
     {
       key: 'props',
-      header: 'Eigenschaften',
-      cell: (t) => <span className='text-muted-foreground'>{propertyLabels(t).join(', ') || '–'}</span>,
+      header: t('types.properties'),
+      cell: (x) => <span className='text-muted-foreground'>{propertyLabels(x).join(', ') || '–'}</span>,
       className: 'hidden whitespace-normal md:table-cell',
     },
     {
       key: 'count',
-      header: 'Dokumente',
-      cell: (t) => t.document_count.toLocaleString('de-AT'),
-      sort: (t) => t.document_count,
+      header: t('nav.documents'),
+      cell: (x) => fmtNumber(x.document_count),
+      sort: (x) => x.document_count,
       align: 'right',
     },
     {
       key: 'delete',
       header: '',
-      cell: (t) => {
+      cell: (x) => {
         const button = (
           <Button
             variant='ghost'
             size='icon-sm'
-            aria-label={`${t.name} löschen`}
-            disabled={t.document_count > 0}
+            aria-label={t('types.deleteName', { name: x.name })}
+            disabled={x.document_count > 0}
             onClick={(e) => {
               e.stopPropagation()
-              setRemove(t)
+              setRemove(x)
             }}
           >
             <TrashIcon />
           </Button>
         )
-        if (!t.document_count) return button
+        if (!x.document_count) return button
         return (
           <Tooltip>
             <TooltipTrigger render={<span onClick={(e) => e.stopPropagation()} />}>{button}</TooltipTrigger>
-            <TooltipContent>Wird von Dokumenten verwendet</TooltipContent>
+            <TooltipContent>{t('types.inUse')}</TooltipContent>
           </Tooltip>
         )
       },
@@ -140,12 +146,12 @@ export function DokumenttypenView({ list }: { list: ApiState<DmsType[]> }) {
   return (
     <>
       <PageHeader
-        title='Dokumenttypen'
-        description='Arten von Dokumenten; ihr JSON Schema legt die Eigenschaften fest, die beim Dokument erfasst werden.'
+        title={t('nav.types')}
+        description={t('types.description')}
         actions={
           <Button onClick={() => setEdit('new')}>
             <PlusIcon data-icon='inline-start' />
-            Neuer Dokumenttyp
+            {t('types.new')}
           </Button>
         }
       />
@@ -154,16 +160,16 @@ export function DokumenttypenView({ list }: { list: ApiState<DmsType[]> }) {
           <span className='text-destructive'>{errorMessage(list.error)}</span>
           <Button variant='outline' size='sm' className='ml-auto' onClick={list.reload}>
             <ArrowClockwiseIcon data-icon='inline-start' />
-            Erneut versuchen
+            {t('common.retry')}
           </Button>
         </div>
       ) : (
         <DataTable
           rows={list.data}
           columns={columns}
-          rowKey={(t) => t.id}
+          rowKey={(x) => x.id}
           onRowClick={setEdit}
-          empty='Noch keine Dokumenttypen – mit „Neuer Dokumenttyp“ anlegen.'
+          empty={t('types.empty')}
         />
       )}
       <TypeFormDialog
@@ -176,9 +182,9 @@ export function DokumenttypenView({ list }: { list: ApiState<DmsType[]> }) {
       <ConfirmDialog
         open={remove !== null}
         onOpenChange={(open) => !open && setRemove(null)}
-        title={`Dokumenttyp „${remove?.name}“ löschen?`}
-        description='Der Dokumenttyp wird endgültig gelöscht.'
-        confirmLabel='Löschen'
+        title={t('types.deleteTitle', { name: remove?.name ?? '' })}
+        description={t('types.deleteText')}
+        confirmLabel={t('common.delete')}
         destructive
         onConfirm={() => remove && void del(remove)}
       />

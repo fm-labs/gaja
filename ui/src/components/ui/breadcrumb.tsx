@@ -3,6 +3,7 @@ import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { cn } from "cn"
 import { CaretRightIcon, DotsThreeIcon } from "@phosphor-icons/react"
+import { t } from "@/i18n"
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -108,7 +109,7 @@ function BreadcrumbEllipsis({
     >
       <DotsThreeIcon
       />
-      <span className="sr-only">More</span>
+      <span className="sr-only">{t('ui.more')}</span>
     </span>
   )
 }

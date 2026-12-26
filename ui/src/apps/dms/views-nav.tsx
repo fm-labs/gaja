@@ -1,7 +1,8 @@
-// The DMS views (GET /api/v1/views) in the sidebar, below "Dokumente": each opens the document list filtered by it
+// The DMS views (GET /api/v1/views) in the sidebar, below "Documents": each opens the document list filtered by it
 import { SidebarMenuBadge, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, useSidebar } from '@/components/ui/sidebar'
 import { useQueryParams } from '@/hooks/use-query-params'
 import { useApi } from '@/lib/api'
+import { fmtNumber } from '@/lib/format'
 import { useRoute } from '@/features/routing/route-context.ts'
 import type { DmsView } from './documents'
 
@@ -28,7 +29,7 @@ export function ViewsNav() {
           >
             <span>{v.name}</span>
           </SidebarMenuSubButton>
-          <SidebarMenuBadge className='top-1'>{v.document_count.toLocaleString('de-AT')}</SidebarMenuBadge>
+          <SidebarMenuBadge className='top-1'>{fmtNumber(v.document_count)}</SidebarMenuBadge>
         </SidebarMenuSubItem>
       ))}
     </SidebarMenuSub>

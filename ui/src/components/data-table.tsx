@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { intlLocale, t } from '@/i18n'
 import type { Option } from '@/lib/form'
 import { cn } from '@/lib/utils'
 
@@ -26,13 +27,20 @@ export type Column<T> = {
 
 type Sort = { key: string; desc: boolean }
 
-const collator = new Intl.Collator('de-AT', { numeric: true, sensitivity: 'base' })
+const collators = new Map<string, Intl.Collator>()
+
+/** Sorts text in the UI language's order */
+function collator() {
+  let c = collators.get(intlLocale())
+  if (!c) collators.set(intlLocale(), (c = new Intl.Collator(intlLocale(), { numeric: true, sensitivity: 'base' })))
+  return c
+}
 
 function compare(a: string | number | null | undefined, b: string | number | null | undefined) {
   // empty values last
   if (a == null || a === '') return b == null || b === '' ? 0 : 1
   if (b == null || b === '') return -1
-  return typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b))
+  return typeof a === 'number' && typeof b === 'number' ? a - b : collator().compare(String(a), String(b))
 }
 
 export function DataTable<T>({
@@ -41,7 +49,7 @@ export function DataTable<T>({
   rowKey,
   rowHref,
   onRowClick,
-  empty = 'Keine Einträge.',
+  empty = t('table.empty'),
   pageSize = 100,
   selected,
   onSelectedChange,
@@ -56,7 +64,7 @@ export function DataTable<T>({
   /** instead of a route, e.g. open a dialog */
   onRowClick?: (row: T) => void
   empty?: React.ReactNode
-  /** rows shown at first and added by "Weitere anzeigen" */
+  /** rows shown at first and added by "Show more" */
   pageSize?: number
   /** row selection (keys): a checkbox column first, the header's selects all rows */
   selected?: ReadonlySet<string | number>
@@ -97,7 +105,7 @@ export function DataTable<T>({
             {selectable && (
               <TableHead className='w-8'>
                 <Checkbox
-                  aria-label='Alle auswählen'
+                  aria-label={t('table.selectAll')}
                   checked={allKeys.length > 0 && selectedCount === allKeys.length}
                   indeterminate={selectedCount > 0 && selectedCount < allKeys.length}
                   disabled={!allKeys.length}
@@ -153,7 +161,7 @@ export function DataTable<T>({
                     {selectable && (
                       // the whole cell toggles, not only the small box
                       <TableCell data-select className='cursor-default' onClick={() => toggle(key, !selected.has(key))}>
-                        <Checkbox aria-label='Auswählen' checked={selected.has(key)} onClick={(e) => e.stopPropagation()} onCheckedChange={(on) => toggle(key, on)} />
+                        <Checkbox aria-label={t('table.select')} checked={selected.has(key)} onClick={(e) => e.stopPropagation()} onCheckedChange={(on) => toggle(key, on)} />
                       </TableCell>
                     )}
                     {columns.map((c) => (
@@ -169,10 +177,10 @@ export function DataTable<T>({
       {sorted && sorted.length > shown && (
         <div className='flex items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground'>
           <span>
-            {shown.toLocaleString('de-AT')} von {sorted.length.toLocaleString('de-AT')} angezeigt
+            {t('table.shown', { shown, total: sorted.length })}
           </span>
           <Button variant='outline' size='sm' onClick={() => setShown((n) => n + pageSize)}>
-            Weitere anzeigen
+            {t('table.showMore')}
           </Button>
         </div>
       )}
@@ -180,11 +188,11 @@ export function DataTable<T>({
   )
 }
 
-/** Search field (debounced), filters, "Archiv anzeigen" and the number of results above a DataTable */
+/** Search field (debounced), filters, "Show archive" and the number of results above a DataTable */
 export function DataTableToolbar({
   search,
   onSearchChange,
-  placeholder = 'Suchen…',
+  placeholder = t('common.searchPlaceholder'),
   archived,
   onArchivedChange,
   count,
@@ -209,7 +217,7 @@ export function DataTableToolbar({
         <div className='flex items-center gap-2'>
           <Switch id='list-archived' size='sm' checked={archived} onCheckedChange={onArchivedChange} />
           <Label htmlFor='list-archived' className='text-xs font-normal'>
-            Archiv anzeigen
+            {t('table.showArchive')}
           </Label>
         </div>
       )}
@@ -239,7 +247,7 @@ function SearchInput({ value, onChange, placeholder }: { value: string; onChange
   return (
     <div className='relative w-full max-w-sm'>
       <MagnifyingGlassIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
-      <Input type='search' value={text} placeholder={placeholder} aria-label='Suchen' className='pl-8' onChange={(e) => setText(e.target.value)} />
+      <Input type='search' value={text} placeholder={placeholder} aria-label={t('common.search')} className='pl-8' onChange={(e) => setText(e.target.value)} />
     </div>
   )
 }

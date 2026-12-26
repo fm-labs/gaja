@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTheme } from 'next-themes'
-import { MoonIcon, SunIcon } from '@phosphor-icons/react'
+import { GlobeIcon, MoonIcon, SunIcon } from '@phosphor-icons/react'
 
 import { breadcrumbs } from '@/components/nav-items'
 import {
@@ -12,9 +12,38 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { useRoute } from '@/features/routing/route-context.ts'
+import { changeLocale, type Locale, locale, LOCALES, t } from '@/i18n'
+
+/** The UI language: a choice reloads the page in it */
+function LanguageMenu() {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant='ghost' size='icon' title={t('header.language')} />}>
+        <GlobeIcon />
+        <span className='sr-only'>{t('header.language')}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end'>
+        <DropdownMenuRadioGroup value={locale()} onValueChange={(v) => changeLocale(v as Locale)}>
+          {(Object.entries(LOCALES) as [Locale, string][]).map(([value, name]) => (
+            <DropdownMenuRadioItem key={value} value={value} lang={value}>
+              {name}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 
 export function SiteHeader() {
   const { location } = useRoute()
@@ -42,14 +71,15 @@ export function SiteHeader() {
             ))}
           </BreadcrumbList>
         </Breadcrumb>
+        <div className='ml-auto' />
+        <LanguageMenu />
         <Button
           variant='ghost'
           size='icon'
-          className='ml-auto'
           onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
         >
           {resolvedTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
-          <span className='sr-only'>Hell / Dunkel</span>
+          <span className='sr-only'>{t('header.theme')}</span>
         </Button>
       </div>
     </header>

@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
@@ -19,5 +20,9 @@ export default defineConfig({
     proxy: {
       "/api": apiTarget,
     },
+  },
+  test: {
+    // the tests expect German texts and de-AT formats, whatever the machine's language
+    setupFiles: ["./src/test-setup.ts"],
   },
 })

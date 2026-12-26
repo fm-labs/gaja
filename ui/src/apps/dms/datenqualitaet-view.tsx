@@ -1,6 +1,6 @@
 // The data quality of the DMS (gaja.dmsstats): summary tiles, the file check (missing / changed files, files without
 // a document), documents by status and type, and per type how complete the metadata is (expandable to the
-// properties). The stats are the last saved ones; "Neu berechnen" recomputes them, "Prüfsummen prüfen" also reads
+// properties). The stats are the last saved ones; "Recompute" recomputes them, "Verify checksums" also reads
 // every file to compare its content hash
 import React from 'react'
 import { ArrowClockwiseIcon, CaretDownIcon, CaretRightIcon, FingerprintIcon } from '@phosphor-icons/react'
@@ -15,10 +15,11 @@ import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { t, tx } from '@/i18n'
 import { api, type ApiState, errorMessage } from '@/lib/api'
-import { count, fmtDateTime, fmtSize } from '@/lib/format'
-import { DOCUMENT_STATUSES, labelOf, optionsOf, REVIEW_STATUSES } from '@/lib/labels'
-import { type DmsStats, type DmsTypeQuality, FILE_PROBLEMS, fileErrorsOf, isFileError, pct, progressOf } from './stats'
+import { fmtDateTime, fmtNumber, fmtSize } from '@/lib/format'
+import { documentStatuses, labelOf, optionsOf, reviewStatuses } from '@/lib/labels'
+import { type DmsStats, type DmsTypeQuality, fileErrorsOf, fileProblemLabel, isFileError, pct, progressOf } from './stats'
 
 // file problems shown in the table; the rest is counted
 const SHOWN_PROBLEMS = 100
@@ -40,20 +41,20 @@ function Tiles({ stats }: { stats: DmsStats }) {
   const errors = fileErrorsOf(files)
   return (
     <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-      <Tile title='Dokumente' value={stats.documents.toLocaleString('de-AT')}>
+      <Tile title={t('nav.documents')} value={fmtNumber(stats.documents)}>
         {fmtSize(stats.size)}
       </Tile>
-      <Tile title='Dateien in Ordnung' value={`${files.ok.toLocaleString('de-AT')} / ${files.checked.toLocaleString('de-AT')}`}>
+      <Tile title={t('quality.filesOk')} value={`${fmtNumber(files.ok)} / ${fmtNumber(files.checked)}`}>
         <span className={errors ? 'text-destructive' : undefined}>
-          {errors ? `${count(errors, 'Datei fehlt oder ist', 'Dateien fehlen oder sind')} geändert` : 'Keine fehlenden oder geänderten Dateien'}
+          {errors ? t('quality.filesBad', { count: errors }) : t('quality.filesGood')}
         </span>
       </Tile>
-      <Tile title='Pflichtfelder ausgefüllt' value={pct(m.required_rate)}>
-        <Progress value={progressOf(m.required_rate)} aria-label='Pflichtfelder ausgefüllt' />
-        <span>alle Felder: {pct(m.fill_rate)}</span>
+      <Tile title={t('quality.requiredFilled')} value={pct(m.required_rate)}>
+        <Progress value={progressOf(m.required_rate)} aria-label={t('quality.requiredFilled')} />
+        <span>{t('quality.allFieldsRate', { rate: pct(m.fill_rate) })}</span>
       </Tile>
-      <Tile title='Vollständig' value={`${m.complete.toLocaleString('de-AT')} / ${m.typed.toLocaleString('de-AT')}`}>
-        <span>{count(m.untyped, 'Dokument', 'Dokumente')} ohne Typ</span>
+      <Tile title={t('quality.complete')} value={`${fmtNumber(m.complete)} / ${fmtNumber(m.typed)}`}>
+        <span>{t('quality.untyped', { documents: t('count.documents', { count: m.untyped }) })}</span>
       </Tile>
     </div>
   )
@@ -65,25 +66,24 @@ function Files({ stats }: { stats: DmsStats }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Dateien</CardTitle>
+        <CardTitle>{t('quality.files')}</CardTitle>
         <CardDescription>
-          Indexierte Dateien: am Pfad vorhanden, gleiche Größe
-          {files.hashes_verified ? ', gleiche Prüfsumme (SHA-256)' : ' (Prüfsummen nicht geprüft; „Prüfsummen prüfen“ liest jede Datei)'}.
-          Ohne Text: {stats.without_text.toLocaleString('de-AT')} · ohne Vorschaubild: {stats.without_thumbnail.toLocaleString('de-AT')}
+          {files.hashes_verified ? t('quality.checkHashes') : t('quality.checkNoHashes')}{' '}
+          {t('quality.withoutText', { text: stats.without_text, thumbnail: stats.without_thumbnail })}
         </CardDescription>
       </CardHeader>
       <CardContent className='grid gap-4'>
         {clean ? (
-          <p className='text-sm text-muted-foreground'>Alle {count(files.checked, 'Datei', 'Dateien')} vorhanden und unverändert.</p>
+          <p className='text-sm text-muted-foreground'>{t('quality.allFilesOk', { count: files.checked })}</p>
         ) : (
           files.problems.length > 0 && (
             <div className='border'>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Dokument</TableHead>
-                    <TableHead>Problem</TableHead>
-                    <TableHead className='hidden md:table-cell'>Details</TableHead>
+                    <TableHead>{t('quality.document')}</TableHead>
+                    <TableHead>{t('quality.problem')}</TableHead>
+                    <TableHead className='hidden md:table-cell'>{t('quality.details')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -95,7 +95,7 @@ function Files({ stats }: { stats: DmsStats }) {
                         </a>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={isFileError(p.problem) ? 'destructive' : 'secondary'}>{FILE_PROBLEMS[p.problem]}</Badge>
+                        <Badge variant={isFileError(p.problem) ? 'destructive' : 'secondary'}>{fileProblemLabel(p.problem)}</Badge>
                       </TableCell>
                       <TableCell className='hidden text-xs break-all whitespace-normal text-muted-foreground md:table-cell'>{p.detail}</TableCell>
                     </TableRow>
@@ -103,7 +103,7 @@ function Files({ stats }: { stats: DmsStats }) {
                   {files.problems.length > SHOWN_PROBLEMS && (
                     <TableRow>
                       <TableCell colSpan={3} className='text-muted-foreground'>
-                        … und {files.problems.length - SHOWN_PROBLEMS} weitere (alle mit <code>uv run gaja-stats</code>)
+                        {tx('quality.more', { count: files.problems.length - SHOWN_PROBLEMS, command: <code>uv run gaja-stats</code> })}
                       </TableCell>
                     </TableRow>
                   )}
@@ -134,7 +134,7 @@ function StatusCounts({ title, counts, labels, param }: { title: string; counts:
                     {labelOf(labels, status)}
                   </a>
                 </TableCell>
-                <TableCell className='text-right tabular-nums'>{n.toLocaleString('de-AT')}</TableCell>
+                <TableCell className='text-right tabular-nums'>{fmtNumber(n)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -148,29 +148,29 @@ function Counts({ stats }: { stats: DmsStats }) {
   return (
     <div className='grid items-start gap-4 lg:grid-cols-2'>
       <div className='grid gap-4'>
-        <StatusCounts title='Nach Bearbeitung' counts={stats.by_review} labels={REVIEW_STATUSES} param='bearbeitung' />
-        <StatusCounts title='Nach Importstatus' counts={stats.by_status} labels={DOCUMENT_STATUSES} param='status' />
+        <StatusCounts title={t('quality.byReview')} counts={stats.by_review} labels={reviewStatuses()} param='bearbeitung' />
+        <StatusCounts title={t('quality.byStatus')} counts={stats.by_status} labels={documentStatuses()} param='status' />
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Nach Typ</CardTitle>
+          <CardTitle>{t('quality.byType')}</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableBody>
-              {stats.by_type.map((t) => (
-                <TableRow key={t.type ?? ''} className={t.count ? undefined : 'text-muted-foreground'}>
+              {stats.by_type.map((x) => (
+                <TableRow key={x.type ?? ''} className={x.count ? undefined : 'text-muted-foreground'}>
                   <TableCell>
-                    {t.type ? (
-                      <a href={`#/dokumente?typ=${encodeURIComponent(t.type)}`} className='hover:underline'>
-                        {t.name}
+                    {x.type ? (
+                      <a href={`#/dokumente?typ=${encodeURIComponent(x.type)}`} className='hover:underline'>
+                        {x.name}
                       </a>
                     ) : (
-                      <span className='italic'>Ohne Typ</span>
+                      <span className='italic'>{t('common.noType')}</span>
                     )}
                   </TableCell>
-                  <TableCell className='text-right tabular-nums'>{t.count.toLocaleString('de-AT')}</TableCell>
-                  <TableCell className='w-24 text-right text-muted-foreground tabular-nums'>{t.count ? fmtSize(t.size) : ''}</TableCell>
+                  <TableCell className='text-right tabular-nums'>{fmtNumber(x.count)}</TableCell>
+                  <TableCell className='w-24 text-right text-muted-foreground tabular-nums'>{x.count ? fmtSize(x.size) : ''}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -195,7 +195,7 @@ function Properties({ quality: q }: { quality: DmsTypeQuality }) {
   return (
     <div className='grid gap-3 py-1'>
       {q.by_property.length === 0 ? (
-        <p className='text-muted-foreground'>Das Schema hat keine Eigenschaften.</p>
+        <p className='text-muted-foreground'>{t('quality.noProperties')}</p>
       ) : (
         <div className='grid gap-x-8 gap-y-1.5 sm:grid-cols-2'>
           {q.by_property.map((p) => (
@@ -214,7 +214,7 @@ function Properties({ quality: q }: { quality: DmsTypeQuality }) {
       )}
       {unknown.length > 0 && (
         <p className='text-muted-foreground'>
-          Nicht im Schema: {unknown.map(([key, n]) => `${key} (${n})`).join(', ')}
+          {t('quality.notInSchema', { keys: unknown.map(([key, n]) => `${key} (${fmtNumber(n)})`).join(', ') })}
         </p>
       )}
     </div>
@@ -235,31 +235,36 @@ function Metadata({ stats }: { stats: DmsStats }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Metadaten</CardTitle>
+        <CardTitle>{t('quality.metadata')}</CardTitle>
         <CardAction>
-          <FilterSelect label='Bearbeitung' all='Alle Bearbeitungsstände' options={optionsOf(REVIEW_STATUSES)} value={review} onChange={setReview} />
+          <FilterSelect label={t('documents.review')} all={t('documents.allReview')} options={optionsOf(reviewStatuses())} value={review} onChange={setReview} />
         </CardAction>
         <CardDescription>
-          Ausgefüllte Eigenschaften je Dokumenttyp, gemessen an seinem Schema. Von {count(m.documents, 'Dokument', 'Dokumenten')} haben einen Titel:{' '}
-          {m.base_fields.title ?? 0}, ein Datum: {m.base_fields.date ?? 0}, Notizen: {m.base_fields.notes ?? 0}, Tags: {m.tagged}.
+          {t('quality.metadataText', {
+            count: m.documents,
+            title: m.base_fields.title ?? 0,
+            date: m.base_fields.date ?? 0,
+            notes: m.base_fields.notes ?? 0,
+            tags: m.tagged,
+          })}
         </CardDescription>
       </CardHeader>
       <CardContent>
         {m.by_type.length === 0 ? (
           <p className='text-sm text-muted-foreground'>
-            {review ? `Kein Dokument im Bearbeitungsstand „${labelOf(REVIEW_STATUSES, review)}“ hat einen Typ.` : 'Noch kein Dokument hat einen Typ.'}
+            {review ? t('quality.noTypedInReview', { review: labelOf(reviewStatuses(), review) }) : t('quality.noTyped')}
           </p>
         ) : (
           <div className='border'>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Typ</TableHead>
-                  <TableHead className='text-right'>Dokumente</TableHead>
-                  <TableHead className='text-right'>Pflichtfelder</TableHead>
-                  <TableHead className='hidden text-right md:table-cell'>Alle Felder</TableHead>
-                  <TableHead className='hidden text-right sm:table-cell'>Vollständig</TableHead>
-                  <TableHead className='hidden text-right sm:table-cell'>Ungültig</TableHead>
+                  <TableHead>{t('common.type')}</TableHead>
+                  <TableHead className='text-right'>{t('nav.documents')}</TableHead>
+                  <TableHead className='text-right'>{t('quality.requiredFields')}</TableHead>
+                  <TableHead className='hidden text-right md:table-cell'>{t('quality.allFields')}</TableHead>
+                  <TableHead className='hidden text-right sm:table-cell'>{t('quality.complete')}</TableHead>
+                  <TableHead className='hidden text-right sm:table-cell'>{t('quality.invalid')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -276,10 +281,10 @@ function Metadata({ stats }: { stats: DmsStats }) {
                         </TableCell>
                         <TableCell className='text-right tabular-nums'>{q.documents}</TableCell>
                         <TableCell>
-                          <Rate rate={q.required_rate} label={`${q.name}: Pflichtfelder`} />
+                          <Rate rate={q.required_rate} label={`${q.name}: ${t('quality.requiredFields')}`} />
                         </TableCell>
                         <TableCell className='hidden md:table-cell'>
-                          <Rate rate={q.fill_rate} label={`${q.name}: alle Felder`} />
+                          <Rate rate={q.fill_rate} label={`${q.name}: ${t('quality.allFields')}`} />
                         </TableCell>
                         <TableCell className='hidden text-right tabular-nums sm:table-cell'>{q.complete}</TableCell>
                         <TableCell className={`hidden text-right tabular-nums sm:table-cell ${q.invalid ? 'text-destructive' : ''}`}>{q.invalid}</TableCell>
@@ -310,7 +315,7 @@ export function DatenqualitaetView({ stats: { data, error, reload } }: { stats: 
     setBusy(hashes ? 'hashes' : 'quick')
     try {
       await api<DmsStats>(`/api/v1/stats${hashes ? '?verify_hashes=true' : ''}`, { method: 'POST' })
-      toast.success('Statistik neu berechnet.')
+      toast.success(t('quality.recomputed'))
       reload()
     } catch (err) {
       toast.error(errorMessage(err))
@@ -321,21 +326,21 @@ export function DatenqualitaetView({ stats: { data, error, reload } }: { stats: 
   return (
     <>
       <PageHeader
-        title='Datenqualität'
+        title={t('nav.quality')}
         description={
           data
-            ? `Stand ${fmtDateTime(data.generated_at)}${data.files.hashes_verified ? ', mit Prüfsummen' : ', ohne Prüfsummen'}.`
-            : 'Vollständigkeit der Dateien und Metadaten.'
+            ? t(data.files.hashes_verified ? 'quality.asOfHashes' : 'quality.asOfNoHashes', { time: fmtDateTime(data.generated_at) })
+            : t('quality.description')
         }
         actions={
           <>
             <Button variant='outline' disabled={busy !== null} onClick={() => recompute(true)}>
               {busy === 'hashes' ? <Spinner data-icon='inline-start' /> : <FingerprintIcon data-icon='inline-start' />}
-              Prüfsummen prüfen
+              {t('quality.verifyHashes')}
             </Button>
             <Button disabled={busy !== null} onClick={() => recompute(false)}>
               {busy === 'quick' ? <Spinner data-icon='inline-start' /> : <ArrowClockwiseIcon data-icon='inline-start' />}
-              Neu berechnen
+              {t('quality.recompute')}
             </Button>
           </>
         }
@@ -345,7 +350,7 @@ export function DatenqualitaetView({ stats: { data, error, reload } }: { stats: 
           <span className='text-destructive'>{errorMessage(error)}</span>
           <Button variant='outline' size='sm' className='ml-auto' onClick={reload}>
             <ArrowClockwiseIcon data-icon='inline-start' />
-            Erneut versuchen
+            {t('common.retry')}
           </Button>
         </div>
       ) : !data ? (
@@ -355,7 +360,7 @@ export function DatenqualitaetView({ stats: { data, error, reload } }: { stats: 
           ))}
         </div>
       ) : data.documents === 0 ? (
-        <p className='border border-dashed p-3 text-sm text-muted-foreground'>Noch keine Dokumente.</p>
+        <p className='border border-dashed p-3 text-sm text-muted-foreground'>{t('quality.noDocuments')}</p>
       ) : (
         <>
           <Tiles stats={data} />

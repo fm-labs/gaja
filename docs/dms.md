@@ -520,6 +520,11 @@ directory (`app.state.dms_cache_dir`, set by `dms_routes.install` and the server
 
 ## Web UI
 
+The UI speaks English and German (`../ui/src/i18n`): the globe button in the header switches the language (kept in
+localStorage; the page reloads), else the browser's language is used, else English. Numbers and dates follow the
+browser's region of that language (`de-AT`, `en-GB` by default). The API's error messages are English; the UI shows the
+known ones in its language (`lib/api-messages.ts`). Labels below are the German ones.
+
 `#/dokumente` (sidebar group **DMS** → **Dokumente**, code in `../ui/src/apps/dms`) lists the documents: thumbnail
 (else the file type icon), file type icon (`components/file-type-icon.tsx`, colored by extension) and name, folder (absolute), pages, size, modification date, the review status (**Bearbeitung**: Neu / Geprüft / Erledigt) and the import status (**Import**). A failed document shows its
 error text as a tooltip on the import status; a document with a title shows it instead of the name (the name below it). The
@@ -628,7 +633,8 @@ deleted.
   `update` replaces; a new database is seeded once.
 - `../ui/src/apps/dms/documents.test.ts` (vitest): snippet highlighting, search rows, folder display, title fallback,
   schema properties → form fields, tagging sources and changed values; `ui/src/apps/dms/stats.test.ts`: percent and file error helpers;
-  `ui/src/lib/form.test.ts`: tags fields.
+  `ui/src/lib/form.test.ts`: tags fields; `ui/src/i18n/i18n.test.ts`: parameters, plurals, the same placeholders in
+  every language. The vitest setup (`ui/src/test-setup.ts`) runs the UI tests in German (`de-AT`).
 
 ```bash
 uv run pytest tests/test_dms_db.py tests/test_dms_routes.py tests/test_dms_seed.py tests/test_dms_stats.py tests/test_dms_storage.py tests/test_dms_tag.py
