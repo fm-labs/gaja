@@ -24,11 +24,7 @@ import requests
 TIKA_URL = os.environ.get("TIKA_URL", "http://localhost:9998")
 WORKERS = 4
 
-EXTENSIONS = {
-    ".doc", ".docx", ".odt", ".rtf",
-    ".xls", ".xlsx", ".ods",
-    ".ppt", ".pptx", ".odp"
-}
+EXTENSIONS = {".doc", ".docx", ".odt", ".rtf", ".xls", ".xlsx", ".ods", ".ppt", ".pptx", ".odp"}
 
 SOURCE = Path("./data/gaja/storage")
 OUTPUT = Path("./data/.cache/extracted")
@@ -112,15 +108,11 @@ def _extract_to(path: Path, root: Path, output: Path) -> None:
 
         # Metadata only
         Path(str(target) + ".meta.json").write_text(
-            json.dumps(metadata, indent=2, ensure_ascii=False),
-            encoding="utf-8"
+            json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8"
         )
 
         # Complete recursive extraction
-        Path(str(target) + ".full.json").write_text(
-            json.dumps(records, indent=2, ensure_ascii=False),
-            encoding="utf-8"
-        )
+        Path(str(target) + ".full.json").write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
 
         print(f"OK: {path}")
 
@@ -129,10 +121,7 @@ def _extract_to(path: Path, root: Path, output: Path) -> None:
 
 
 def main_extract(root_dir: Path, output: Path = OUTPUT) -> None:
-    files = (
-        p for p in root_dir.rglob("*")
-        if p.is_file() and p.suffix.lower() in EXTENSIONS
-    )
+    files = (p for p in root_dir.rglob("*") if p.is_file() and p.suffix.lower() in EXTENSIONS)
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         for _ in pool.map(lambda p: _extract_to(p, root_dir, output), files):

@@ -27,19 +27,16 @@ from pathlib import Path
 
 import chromadb
 from chromadb.config import Settings
+from llama_index.core import Document as LIDocument
+from llama_index.core import Settings as LlamaSettings
 from llama_index.core import (
-    Document as LIDocument,
     SimpleDirectoryReader,
     StorageContext,
     VectorStoreIndex,
-    Settings as LlamaSettings,
 )
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.core.postprocessor import SimilarityPostprocessor
-from llama_index.embeddings.openai import OpenAIEmbedding
 from llama_index.embeddings.ollama import OllamaEmbedding
-from llama_index.embeddings.huggingface import HuggingFaceEmbedding
-from llama_index.llms.openai import OpenAI
 from llama_index.llms.ollama import Ollama
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
@@ -48,20 +45,21 @@ from gaja.documents import Document
 
 # ─── Configuration ────────────────────────────────────────────────────────────
 
-CHROMA_PERSIST_DIR = "./data/chroma_db"   # Where ChromaDB stores data on disk
-CHROMA_COLLECTION  = "pdf_rag"       # Collection name inside Chroma
+CHROMA_PERSIST_DIR = "./data/chroma_db"  # Where ChromaDB stores data on disk
+CHROMA_COLLECTION = "pdf_rag"  # Collection name inside Chroma
 
-CHUNK_SIZE    = 512   # Tokens per chunk
-CHUNK_OVERLAP = 64    # Overlap between adjacent chunks
+CHUNK_SIZE = 512  # Tokens per chunk
+CHUNK_OVERLAP = 64  # Overlap between adjacent chunks
 
 # LLM + embedding model (swap for local models — see comments below)
-EMBED_MODEL = "text-embedding-3-small"   # OpenAI embedding model
-LLM_MODEL   = "gpt-4o-mini"             # OpenAI chat model
+EMBED_MODEL = "text-embedding-3-small"  # OpenAI embedding model
+LLM_MODEL = "gpt-4o-mini"  # OpenAI chat model
 
-SIMILARITY_TOP_K   = 5     # How many chunks to retrieve per query
-SIMILARITY_CUTOFF  = 0.3   # Discard chunks below this score (0–1)
+SIMILARITY_TOP_K = 5  # How many chunks to retrieve per query
+SIMILARITY_CUTOFF = 0.3  # Discard chunks below this score (0–1)
 
 # ─── LlamaIndex Global Settings ───────────────────────────────────────────────
+
 
 def configure_llama(api_key: str | None = None):
     """
@@ -74,16 +72,17 @@ def configure_llama(api_key: str | None = None):
         LlamaSettings.embed_model = OllamaEmbedding(model_name="nomic-embed-text")
     """
     import os
+
     if api_key:
         os.environ["OPENAI_API_KEY"] = api_key
 
-    #LlamaSettings.llm = OpenAI(model=LLM_MODEL, temperature=0.1)
-    #LlamaSettings.embed_model = OpenAIEmbedding(model=EMBED_MODEL)
-    #LlamaSettings.llm = Ollama(model="llama3", request_timeout=120)
-    #LlamaSettings.embed_model = OllamaEmbedding(model_name="nomic-embed-text")
+    # LlamaSettings.llm = OpenAI(model=LLM_MODEL, temperature=0.1)
+    # LlamaSettings.embed_model = OpenAIEmbedding(model=EMBED_MODEL)
+    # LlamaSettings.llm = Ollama(model="llama3", request_timeout=120)
+    # LlamaSettings.embed_model = OllamaEmbedding(model_name="nomic-embed-text")
     LlamaSettings.embed_model = OllamaEmbedding(model_name="bge-m3")
     LlamaSettings.llm = Ollama(model="qwen3:8b", temperature=0.1)
-    #LlamaSettings.embed_model = HuggingFaceEmbedding(model_name="all-MiniLM-L6-v2")
+    # LlamaSettings.embed_model = HuggingFaceEmbedding(model_name="all-MiniLM-L6-v2")
     LlamaSettings.node_parser = SentenceSplitter(
         chunk_size=CHUNK_SIZE,
         chunk_overlap=CHUNK_OVERLAP,
@@ -91,6 +90,7 @@ def configure_llama(api_key: str | None = None):
 
 
 # ─── Chroma helpers ───────────────────────────────────────────────────────────
+
 
 def get_chroma_collection(persist_dir: str = CHROMA_PERSIST_DIR):
     """Return (chroma_client, collection) — creates collection if absent."""
@@ -111,6 +111,7 @@ def build_storage_context(collection) -> StorageContext:
 
 
 # ─── Ingestion ────────────────────────────────────────────────────────────────
+
 
 def ingest(pdf_dir: str, api_key: str | None = None) -> None:
     """
@@ -158,7 +159,7 @@ def ingest(pdf_dir: str, api_key: str | None = None) -> None:
 # ─── Ingestion from gaja.db ────────────────────────────────────────────────────
 
 # metadata kept on the chunks (for filters, citations and change detection) but not embedded or sent to the LLM
-NOT_EMBEDDED = ['dms_id', 'path', 'content_hash', 'updated_at']
+NOT_EMBEDDED = ["dms_id", "path", "content_hash", "updated_at"]
 
 
 def _flat_metadata(doc: Document) -> dict:
@@ -167,13 +168,13 @@ def _flat_metadata(doc: Document) -> dict:
     Tags are joined into one string ``tags`` (embedded, read by the LLM) and added as ``tag_<name>: True`` keys
     for exact filtering. Nested values (e.g. the tagging record) are left out."""
     meta = {
-        'dms_id': doc.id,
-        'name': doc.name,
-        'path': doc.path,
-        'content_hash': doc.content_hash or '',
-        'updated_at': doc.updated_at or '',
-        'type': doc.type or '',
-        'tags': ', '.join(doc.tags),
+        "dms_id": doc.id,
+        "name": doc.name,
+        "path": doc.path,
+        "content_hash": doc.content_hash or "",
+        "updated_at": doc.updated_at or "",
+        "type": doc.type or "",
+        "tags": ", ".join(doc.tags),
     }
     for key, value in (doc.metadata or {}).items():
         if key == dmsdb.TAGGING or key in meta:
@@ -181,9 +182,9 @@ def _flat_metadata(doc: Document) -> dict:
         if isinstance(value, (str, int, float, bool)):
             meta[key] = value
         elif isinstance(value, list) and all(isinstance(v, (str, int, float)) for v in value):
-            meta[key] = ', '.join(str(v) for v in value)
+            meta[key] = ", ".join(str(v) for v in value)
     for tag in doc.tags:
-        meta[f'tag_{tag}'] = True
+        meta[f"tag_{tag}"] = True
     return meta
 
 
@@ -191,11 +192,11 @@ def _to_li_document(conn, doc: Document) -> LIDocument | None:
     """The LlamaIndex document of a gaja document: its longest extracted text and flat metadata; None without text."""
     assert doc.id is not None
     texts = [t.strip() for t in dmsdb.get_texts(conn, doc.id).values()]
-    text = max(texts, key=len, default='')
+    text = max(texts, key=len, default="")
     if not text:
         return None
     return LIDocument(
-        id_=f'gaja-{doc.id}',  # the chunks' ref_doc_id: delete_ref_doc removes all chunks of the document
+        id_=f"gaja-{doc.id}",  # the chunks' ref_doc_id: delete_ref_doc removes all chunks of the document
         text=text,
         metadata=_flat_metadata(doc),
         excluded_embed_metadata_keys=NOT_EMBEDDED,
@@ -214,16 +215,16 @@ def ingest_db(type: str | None = None, tag: str | None = None, force: bool = Fal
     _, collection = get_chroma_collection()
     index = VectorStoreIndex.from_vector_store(ChromaVectorStore(chroma_collection=collection))
 
-    docs = dmsdb.list_documents(conn, status='ok', type=type, tag=tag, limit=None)
-    print(f'[ingest-db] {len(docs)} document(s) in gaja.db')
+    docs = dmsdb.list_documents(conn, status="ok", type=type, tag=tag, limit=None)
+    print(f"[ingest-db] {len(docs)} document(s) in gaja.db")
     added = updated = skipped = empty = 0
     for doc in docs:
-        ref_id = f'gaja-{doc.id}'
-        existing = collection.get(where={'dms_id': doc.id}, limit=1, include=['metadatas'])
-        if existing['metadatas']:
-            old = existing['metadatas'][0]
-            unchanged = old.get('content_hash') == (doc.content_hash or '') and old.get('updated_at') == (
-                doc.updated_at or ''
+        ref_id = f"gaja-{doc.id}"
+        existing = collection.get(where={"dms_id": doc.id}, limit=1, include=["metadatas"])
+        if existing["metadatas"]:
+            old = existing["metadatas"][0]
+            unchanged = old.get("content_hash") == (doc.content_hash or "") and old.get("updated_at") == (
+                doc.updated_at or ""
             )
             if unchanged and not force:
                 skipped += 1
@@ -233,20 +234,21 @@ def ingest_db(type: str | None = None, tag: str | None = None, force: bool = Fal
         if li_doc is None:
             empty += 1
             continue
-        print(f'[ingest-db] {doc.path}')
+        print(f"[ingest-db] {doc.path}")
         index.insert(li_doc)
-        if existing['metadatas']:
+        if existing["metadatas"]:
             updated += 1
         else:
             added += 1
 
     print(
-        f'[ingest-db] Done. {added} added, {updated} updated, {skipped} unchanged, {empty} without text; '
-        f'collection now has {collection.count()} chunks.'
+        f"[ingest-db] Done. {added} added, {updated} updated, {skipped} unchanged, {empty} without text; "
+        f"collection now has {collection.count()} chunks."
     )
 
 
 # ─── Querying ─────────────────────────────────────────────────────────────────
+
 
 def load_index(api_key: str | None = None) -> VectorStoreIndex:
     """Load an existing Chroma-backed index (no re-embedding)."""
@@ -267,10 +269,8 @@ def build_query_engine(index: VectorStoreIndex):
     """
     return index.as_query_engine(
         similarity_top_k=SIMILARITY_TOP_K,
-        node_postprocessors=[
-            SimilarityPostprocessor(similarity_cutoff=SIMILARITY_CUTOFF)
-        ],
-        response_mode="compact",   # or "tree_summarize" for long answers
+        node_postprocessors=[SimilarityPostprocessor(similarity_cutoff=SIMILARITY_CUTOFF)],
+        response_mode="compact",  # or "tree_summarize" for long answers
         verbose=False,
     )
 
@@ -284,7 +284,7 @@ def format_response(response) -> str:
         lines.append("\n── Sources ─────────────────────────────────────────")
         seen = set()
         for node in response.source_nodes:
-            meta  = node.metadata
+            meta = node.metadata
             score = node.score or 0.0
             if "dms_id" in meta:  # ingested from gaja.db (ingest-db): whole-document text, no pages
                 key = ("gaja", meta["dms_id"])
@@ -296,8 +296,8 @@ def format_response(response) -> str:
                     seen.add(key)
                 continue
             fname = meta.get("file_name", "unknown")
-            page  = meta.get("page_label", meta.get("page_number", "?"))
-            key   = (fname, page)
+            page = meta.get("page_label", meta.get("page_number", "?"))
+            key = (fname, page)
             if key not in seen:
                 lines.append(f"  • {fname}  [page {page}]  (score: {score:.3f})")
                 seen.add(key)
@@ -307,22 +307,22 @@ def format_response(response) -> str:
 
 
 def query_once(question: str, api_key: str | None = None) -> None:
-    index  = load_index(api_key)
+    index = load_index(api_key)
     engine = build_query_engine(index)
-    resp   = engine.query(question)
+    resp = engine.query(question)
     print(format_response(resp))
 
 
 def query_repl(api_key: str | None = None) -> None:
     """Interactive question-answer loop."""
     print("\n[RAG] Interactive query mode — type 'exit' or Ctrl-C to quit\n")
-    index  = load_index(api_key)
+    index = load_index(api_key)
     engine = build_query_engine(index)
 
     while True:
         try:
             question = input("❯ ").strip()
-        except (KeyboardInterrupt, EOFError):
+        except KeyboardInterrupt, EOFError:
             print("\nBye.")
             break
 
@@ -341,15 +341,16 @@ def query_repl(api_key: str | None = None) -> None:
 
 # ─── Conversational Chat Engine (optional) ────────────────────────────────────
 
+
 def chat_repl(api_key: str | None = None) -> None:
     """
     Stateful chat interface — the engine remembers previous turns.
     Use instead of query_repl when follow-up questions need context.
     """
     print("\n[RAG] Chat mode — type 'exit' to quit\n")
-    index  = load_index(api_key)
+    index = load_index(api_key)
     engine = index.as_chat_engine(
-        chat_mode="condense_plus_context",   # rewrites follow-up questions
+        chat_mode="condense_plus_context",  # rewrites follow-up questions
         similarity_top_k=SIMILARITY_TOP_K,
         verbose=False,
     )
@@ -357,7 +358,7 @@ def chat_repl(api_key: str | None = None) -> None:
     while True:
         try:
             question = input("You: ").strip()
-        except (KeyboardInterrupt, EOFError):
+        except KeyboardInterrupt, EOFError:
             print("\nBye.")
             break
 
@@ -373,6 +374,7 @@ def chat_repl(api_key: str | None = None) -> None:
 
 
 # ─── CLI ──────────────────────────────────────────────────────────────────────
+
 
 def main():
     parser = argparse.ArgumentParser(description="PDF RAG pipeline — LlamaIndex + Chroma")

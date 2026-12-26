@@ -38,8 +38,9 @@ ingest keeps. A missing database answers 503.
 The documents are indexed in place: ``documents.path`` is the file's absolute path, and the API never changes or
 deletes a file. The thumbnails are found in the cache directory of the content hash (see ``gaja.storage``):
 ``app.state.dms_cache_dir`` (set by :func:`install`), by default from ``GAJA_DMS_CACHE``, else relative to the
-working directory (the project root). The views are read from ``app.state.dms_views_file`` on every request (``GAJA_DMS_VIEWS``, see
-``gaja.views``): a changed file needs no restart; an invalid one answers 500, an unknown ``view`` 404.
+working directory (the project root). The views are read from ``app.state.dms_views_file`` on every request
+(``GAJA_DMS_VIEWS``, see ``gaja.views``): a changed file needs no restart; an invalid one answers 500,
+an unknown ``view`` 404.
 """
 
 import datetime as dt
@@ -56,7 +57,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from gaja import dmsdb, dmsstats, storage, views
 from gaja.documents import Document, DocumentStatus, DocumentType, ReviewStatus, TextMethod
 
-router = APIRouter(prefix='/api/v1', tags=['documents'])
+router = APIRouter(prefix="/api/v1", tags=["documents"])
 
 
 class FileMissing(dmsdb.DbError):
@@ -78,10 +79,10 @@ ERROR_STATUS: dict[type[Exception], int] = {
 def error_handler(request: Request, exc: Exception) -> JSONResponse:
     if isinstance(exc, dmsdb.Invalid):
         # as FastAPI's validation errors: the UI shows them at their field
-        detail = [{'loc': ['body', field], 'msg': msg, 'type': 'value_error'} for field, msg in exc.errors.items()]
-        return JSONResponse({'detail': detail}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
+        detail = [{"loc": ["body", field], "msg": msg, "type": "value_error"} for field, msg in exc.errors.items()]
+        return JSONResponse({"detail": detail}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
     code = next((c for t, c in ERROR_STATUS.items() if isinstance(exc, t)), status.HTTP_500_INTERNAL_SERVER_ERROR)
-    return JSONResponse({'detail': str(exc)}, status_code=code)
+    return JSONResponse({"detail": str(exc)}, status_code=code)
 
 
 def install(
@@ -114,27 +115,27 @@ def load_views(request: Request) -> list[views.View]:
     try:
         return views.load_views(path)
     except ValueError as exc:
-        raise ViewsInvalid(f'invalid views file {path}: {exc}') from exc
+        raise ViewsInvalid(f"invalid views file {path}: {exc}") from exc
 
 
 def get_view(
-    request: Request, view: Annotated[str | None, Query(description='documents in this view (key)')] = None
+    request: Request, view: Annotated[str | None, Query(description="documents in this view (key)")] = None
 ) -> views.View | None:
     if view is None:
         return None
     found = next((v for v in load_views(request) if v.key == view), None)
     if found is None:
-        raise dmsdb.NotFound(f'view not found: {view}')
+        raise dmsdb.NotFound(f"view not found: {view}")
     return found
 
 
 ViewParam = Annotated[views.View | None, Depends(get_view)]
-Q = Annotated[str | None, Query(description='search text (all words must occur in the path)')]
-Dir = Annotated[str | None, Query(description='directory (incl. subdirectories)')]
-Limit = Annotated[int | None, Query(ge=0, le=10_000, description='max. number of documents (default: all)')]
+Q = Annotated[str | None, Query(description="search text (all words must occur in the path)")]
+Dir = Annotated[str | None, Query(description="directory (incl. subdirectories)")]
+Limit = Annotated[int | None, Query(ge=0, le=10_000, description="max. number of documents (default: all)")]
 Offset = Annotated[int, Query(ge=0)]
 Type = Annotated[str | None, Query(description="document type (key); '-': documents without a type")]
-Tag = Annotated[str | None, Query(description='documents with this tag')]
+Tag = Annotated[str | None, Query(description="documents with this tag")]
 
 
 class DocumentPage(BaseModel):
@@ -158,16 +159,16 @@ class MetadataUpdate(BaseModel):
     """Metadata changes: title, date and notes of every document, any other field is a metadata property of the type
     (checked against its schema); null removes one."""
 
-    model_config = ConfigDict(extra='allow')
+    model_config = ConfigDict(extra="allow")
 
     title: Annotated[str | None, Field(max_length=500)] = None
     date: dt.date | None = None  # date of the document (e.g. invoice date), not the file's
     notes: Annotated[str | None, Field(max_length=10_000)] = None
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def _no_tagging(self) -> MetadataUpdate:
         if dmsdb.TAGGING in (self.model_extra or {}):
-            raise ValueError(f'{dmsdb.TAGGING} is written by gaja-tag only')
+            raise ValueError(f"{dmsdb.TAGGING} is written by gaja-tag only")
         return self
 
 
@@ -178,7 +179,7 @@ class DocumentUpdate(MetadataUpdate):
 
     type: str | None = None  # key of a document type; null: none
     tags: list[Annotated[str, Field(max_length=100)]] | None = None  # null: no tags
-    review: ReviewStatus = 'new'  # only if sent
+    review: ReviewStatus = "new"  # only if sent
 
 
 class BulkUpdate(BaseModel):
@@ -190,7 +191,7 @@ class BulkUpdate(BaseModel):
     type: str | None = None  # key of a document type; null: none
     add_tags: list[Annotated[str, Field(max_length=100)]] = []
     remove_tags: list[Annotated[str, Field(max_length=100)]] = []
-    review: ReviewStatus = 'new'  # only if sent
+    review: ReviewStatus = "new"  # only if sent
     metadata: MetadataUpdate = MetadataUpdate()  # only the sent properties change
 
 
@@ -209,7 +210,7 @@ class DeleteResult(BaseModel):
 class TypeInput(BaseModel):
     """A document type as created / replaced"""
 
-    key: Annotated[str, Field(min_length=1, max_length=50, pattern=r'^[a-z0-9][a-z0-9_-]*$')]
+    key: Annotated[str, Field(min_length=1, max_length=50, pattern=r"^[a-z0-9][a-z0-9_-]*$")]
     name: Annotated[str, Field(min_length=1, max_length=100)]
     description: Annotated[str | None, Field(max_length=2000)] = None
     metadata_schema: dict[str, Any] | None = None
@@ -234,21 +235,21 @@ class DocumentText(BaseModel):
     text: str
 
 
-MARK_START, MARK_END = '\x02', '\x03'
+MARK_START, MARK_END = "\x02", "\x03"
 
 
 def _existing(path: Path | None, what: str) -> Path:
     if not path or not path.is_file():
-        raise FileMissing(f'{what} not found: {path}')
+        raise FileMissing(f"{what} not found: {path}")
     return path
 
 
-@router.get('/meta', summary='Enum values of the DMS')
+@router.get("/meta", summary="Enum values of the DMS")
 def meta() -> dict[str, Any]:
-    return {'statuses': dmsdb.STATUSES, 'review_statuses': dmsdb.REVIEW_STATUSES, 'text_methods': dmsdb.TEXT_METHODS}
+    return {"statuses": dmsdb.STATUSES, "review_statuses": dmsdb.REVIEW_STATUSES, "text_methods": dmsdb.TEXT_METHODS}
 
 
-@router.get('/documents', summary='List documents, ordered by path')
+@router.get("/documents", summary="List documents, ordered by path")
 def list_documents(
     conn: Conn,
     q: Q = None,
@@ -262,22 +263,22 @@ def list_documents(
     offset: Offset = 0,
 ) -> DocumentPage:
     filters: dict[str, Any] = {
-        'dir': dir,
-        'status': status,
-        'review': review,
-        'q': q,
-        'type': type,
-        'tag': tag,
-        'view': view,
+        "dir": dir,
+        "status": status,
+        "review": review,
+        "q": q,
+        "type": type,
+        "tag": tag,
+        "view": view,
     }
     total = dmsdb.count_documents(conn, **filters)
     items = dmsdb.list_documents(conn, **filters, limit=limit, offset=offset)
     return DocumentPage(total=total, items=items)
 
 
-@router.get('/duplicates', summary='The documents sharing their content hash with others, grouped by it')
+@router.get("/duplicates", summary="The documents sharing their content hash with others, grouped by it")
 def list_duplicates(conn: Conn) -> list[DuplicateGroup]:
-    return [DuplicateGroup(content_hash=g[0].content_hash or '', documents=g) for g in dmsdb.find_duplicates(conn)]
+    return [DuplicateGroup(content_hash=g[0].content_hash or "", documents=g) for g in dmsdb.find_duplicates(conn)]
 
 
 def _compute_stats(request: Request, conn: sqlite3.Connection, verify_hashes: bool) -> dmsstats.DmsStats:
@@ -287,21 +288,21 @@ def _compute_stats(request: Request, conn: sqlite3.Connection, verify_hashes: bo
     return stats
 
 
-@router.get('/stats', summary='The last saved data quality stats (computed without hashes if there are none)')
+@router.get("/stats", summary="The last saved data quality stats (computed without hashes if there are none)")
 def read_stats(request: Request, conn: Conn) -> dmsstats.DmsStats:
     stats = dmsstats.load(Path(request.app.state.dms_cache_dir))
     return stats or _compute_stats(request, conn, verify_hashes=False)
 
 
-@router.post('/stats', summary='Compute and save the data quality stats')
+@router.post("/stats", summary="Compute and save the data quality stats")
 def compute_stats(request: Request, conn: Conn, verify_hashes: bool = False) -> dmsstats.DmsStats:
     return _compute_stats(request, conn, verify_hashes)
 
 
-@router.get('/search', summary='Search the document texts (full text) and paths, best first')
+@router.get("/search", summary="Search the document texts (full text) and paths, best first")
 def search_documents(
     conn: Conn,
-    q: Annotated[str, Query(description='search words (all must occur)')],
+    q: Annotated[str, Query(description="search words (all must occur)")],
     status: DocumentStatus | None = None,
     review: ReviewStatus | None = None,
     type: Type = None,
@@ -309,7 +310,7 @@ def search_documents(
     view: ViewParam = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
 ) -> SearchPage:
-    filters: dict[str, Any] = {'status': status, 'review': review, 'type': type, 'tag': tag, 'view': view}
+    filters: dict[str, Any] = {"status": status, "review": review, "type": type, "tag": tag, "view": view}
     hits = dmsdb.search(conn, q, **filters, limit=limit, mark=(MARK_START, MARK_END))
     items = [SearchResult(document=h.document, method=h.method, snippet=h.snippet, rank=h.rank) for h in hits]
     found = {h.document.id for h in hits}
@@ -320,31 +321,31 @@ def search_documents(
     return SearchPage(total=len(items), items=items)
 
 
-@router.get('/documents/{document_id}', summary='Read a document')
+@router.get("/documents/{document_id}", summary="Read a document")
 def read_document(conn: Conn, document_id: int) -> Document:
     return dmsdb.get_document(conn, document_id)
 
 
-@router.get('/documents/{document_id}/content', summary='The file', response_class=FileResponse)
+@router.get("/documents/{document_id}/content", summary="The file", response_class=FileResponse)
 def document_content(request: Request, conn: Conn, document_id: int, download: bool = False) -> FileResponse:
     doc = dmsdb.get_document(conn, document_id)
     return FileResponse(
-        _existing(Path(doc.path), 'file'),
+        _existing(Path(doc.path), "file"),
         # by the extension (application/pdf, …/vnd.openxmlformats-officedocument.wordprocessingml.document, …)
-        media_type=mimetypes.guess_type(doc.name)[0] or 'application/octet-stream',
+        media_type=mimetypes.guess_type(doc.name)[0] or "application/octet-stream",
         filename=doc.name,
-        content_disposition_type='attachment' if download else 'inline',
+        content_disposition_type="attachment" if download else "inline",
     )
 
 
-@router.get('/documents/{document_id}/texts', summary='The extracted texts, in the order of the methods')
+@router.get("/documents/{document_id}/texts", summary="The extracted texts, in the order of the methods")
 def document_texts(conn: Conn, document_id: int) -> list[DocumentText]:
     dmsdb.get_document(conn, document_id)  # 404 for an unknown document
     texts = dmsdb.get_texts(conn, document_id)
     return [DocumentText(method=m, text=texts[m]) for m in get_args(TextMethod) if m in texts]
 
 
-@router.get('/documents/{document_id}/duplicates', summary='The other documents with the same content hash')
+@router.get("/documents/{document_id}/duplicates", summary="The other documents with the same content hash")
 def document_duplicates(conn: Conn, document_id: int) -> list[Document]:
     doc = dmsdb.get_document(conn, document_id)
     if not doc.content_hash:
@@ -352,44 +353,44 @@ def document_duplicates(conn: Conn, document_id: int) -> list[Document]:
     return [d for d in dmsdb.find_by_hash(conn, doc.content_hash) if d.id != doc.id]
 
 
-@router.get('/documents/{document_id}/thumbnail', summary='The first-page thumbnail', response_class=FileResponse)
+@router.get("/documents/{document_id}/thumbnail", summary="The first-page thumbnail", response_class=FileResponse)
 def document_thumbnail(request: Request, conn: Conn, document_id: int) -> FileResponse:
     doc = dmsdb.get_document(conn, document_id)
     # the thumbnail lives in the cache directory of the content hash: same hash, same image
     thumb = storage.thumbnail(doc.content_hash, Path(request.app.state.dms_cache_dir))
-    return FileResponse(_existing(thumb, 'thumbnail'), headers={'Cache-Control': 'private, max-age=3600'})
+    return FileResponse(_existing(thumb, "thumbnail"), headers={"Cache-Control": "private, max-age=3600"})
 
 
-@router.patch('/documents/{document_id}', summary='Change the edited fields of a document')
+@router.patch("/documents/{document_id}", summary="Change the edited fields of a document")
 def update_document(conn: Conn, document_id: int, body: DocumentUpdate) -> Document:
-    changes = body.model_dump(mode='json', exclude_unset=True)
+    changes = body.model_dump(mode="json", exclude_unset=True)
     # blank text is no value
     changes = {k: (v.strip() or None) if isinstance(v, str) else v for k, v in changes.items()}
     edits: dict[str, Any] = {}
-    if 'type' in changes:
-        edits['type'] = changes.pop('type')
-    if 'tags' in changes:
-        edits['tags'] = changes.pop('tags') or []
-    if 'review' in changes:
-        edits['review'] = changes.pop('review')
-    elif (changes or edits) and dmsdb.get_document(conn, document_id).review == 'new':
-        edits['review'] = 'checked'  # saving the fields marks a new document as checked (a done one stays done)
+    if "type" in changes:
+        edits["type"] = changes.pop("type")
+    if "tags" in changes:
+        edits["tags"] = changes.pop("tags") or []
+    if "review" in changes:
+        edits["review"] = changes.pop("review")
+    elif (changes or edits) and dmsdb.get_document(conn, document_id).review == "new":
+        edits["review"] = "checked"  # saving the fields marks a new document as checked (a done one stays done)
     return dmsdb.update_document(conn, document_id, changes, **edits)
 
 
-@router.post('/documents/bulk', summary='Change several documents (all or nothing)')
+@router.post("/documents/bulk", summary="Change several documents (all or nothing)")
 def update_documents(conn: Conn, body: BulkUpdate) -> BulkResult:
-    changes = body.metadata.model_dump(mode='json', exclude_unset=True)
+    changes = body.metadata.model_dump(mode="json", exclude_unset=True)
     # blank text is no value
     metadata = {k: (v.strip() or None) if isinstance(v, str) else v for k, v in changes.items()}
-    edits: dict[str, Any] = {'type': body.type} if 'type' in body.model_fields_set else {}
-    if 'review' in body.model_fields_set:
-        edits['review'] = body.review
+    edits: dict[str, Any] = {"type": body.type} if "type" in body.model_fields_set else {}
+    if "review" in body.model_fields_set:
+        edits["review"] = body.review
     n = dmsdb.update_documents(conn, body.ids, metadata, add_tags=body.add_tags, remove_tags=body.remove_tags, **edits)
     return BulkResult(updated=n)
 
 
-@router.post('/documents/delete', summary='Remove several documents from the index (all or nothing; the files stay)')
+@router.post("/documents/delete", summary="Remove several documents from the index (all or nothing; the files stay)")
 def delete_documents(request: Request, conn: Conn, body: DocumentIds) -> DeleteResult:
     docs = dmsdb.delete_documents(conn, body.ids)
     cache_dir = Path(request.app.state.dms_cache_dir)
@@ -400,7 +401,7 @@ def delete_documents(request: Request, conn: Conn, body: DocumentIds) -> DeleteR
     return DeleteResult(deleted=len(docs))
 
 
-@router.get('/tags', summary='The tags in use, with their number of documents')
+@router.get("/tags", summary="The tags in use, with their number of documents")
 def list_tags(conn: Conn) -> list[TagCount]:
     return [TagCount(tag=t, count=n) for t, n in dmsdb.list_tags(conn)]
 
@@ -409,7 +410,7 @@ class ViewOut(views.View):
     document_count: int = 0
 
 
-@router.get('/views', summary='The document views (from the views file), with their number of documents')
+@router.get("/views", summary="The document views (from the views file), with their number of documents")
 def list_views(request: Request, conn: Conn) -> list[ViewOut]:
     return [ViewOut(**v.model_dump(), document_count=dmsdb.count_documents(conn, view=v)) for v in load_views(request)]
 
@@ -422,32 +423,32 @@ def _type_in(body: TypeInput) -> DocumentType:
     return DocumentType(
         key=body.key,
         name=body.name.strip(),
-        description=(body.description or '').strip() or None,
+        description=(body.description or "").strip() or None,
         metadata_schema=body.metadata_schema or None,
     )
 
 
-@router.get('/types', summary='The document types, by name')
+@router.get("/types", summary="The document types, by name")
 def list_types(conn: Conn) -> list[TypeOut]:
     counts = dmsdb.count_type_documents(conn)
     return [_type_out(t, counts) for t in dmsdb.list_types(conn)]
 
 
-@router.post('/types', summary='Create a document type', status_code=status.HTTP_201_CREATED)
+@router.post("/types", summary="Create a document type", status_code=status.HTTP_201_CREATED)
 def create_type(conn: Conn, body: TypeInput) -> TypeOut:
     return _type_out(dmsdb.create_type(conn, _type_in(body)), {})
 
 
-@router.get('/types/{type_id}', summary='Read a document type')
+@router.get("/types/{type_id}", summary="Read a document type")
 def read_type(conn: Conn, type_id: int) -> TypeOut:
     return _type_out(dmsdb.get_type(conn, type_id), dmsdb.count_type_documents(conn))
 
 
-@router.put('/types/{type_id}', summary='Replace a document type (a changed key is changed in its documents)')
+@router.put("/types/{type_id}", summary="Replace a document type (a changed key is changed in its documents)")
 def update_type(conn: Conn, type_id: int, body: TypeInput) -> TypeOut:
     return _type_out(dmsdb.update_type(conn, type_id, _type_in(body)), dmsdb.count_type_documents(conn))
 
 
-@router.delete('/types/{type_id}', summary='Delete a document type (409 while documents have it)', status_code=204)
+@router.delete("/types/{type_id}", summary="Delete a document type (409 while documents have it)", status_code=204)
 def delete_type(conn: Conn, type_id: int) -> None:
     dmsdb.delete_type(conn, type_id)

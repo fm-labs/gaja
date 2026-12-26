@@ -15,10 +15,10 @@ import re
 import shutil
 from pathlib import Path
 
-CACHE_DIR = Path(os.environ.get('GAJA_DMS_CACHE', './data/gaja/.cache'))
+CACHE_DIR = Path(os.environ.get("GAJA_DMS_CACHE", "./data/gaja/.cache"))
 
 # first-page thumbnails in the cache directory, preferred first
-THUMBNAILS = ('thumb.webp', 'thumb.png')
+THUMBNAILS = ("thumb.webp", "thumb.png")
 
 
 def chunk_key(key: str, width: int = 2, depth: int | None = None) -> str:
@@ -27,7 +27,7 @@ def chunk_key(key: str, width: int = 2, depth: int | None = None) -> str:
     chunks = [key[i : i + width] for i in range(0, end, width)]
     if key[end:]:
         chunks.append(key[end:])
-    return '/'.join(chunks)
+    return "/".join(chunks)
 
 
 def cache_dir(content_hash: str, cache_root: Path = CACHE_DIR) -> Path:
@@ -45,7 +45,7 @@ def thumbnail(content_hash: str | None, cache_root: Path = CACHE_DIR) -> Path | 
 
 def remove_cache(content_hash: str, cache_root: Path = CACHE_DIR) -> bool:
     """Delete the cache directory of a content hash (texts, thumbnails); returns whether there was one."""
-    if not re.fullmatch(r'[0-9a-f]{64}', content_hash):
+    if not re.fullmatch(r"[0-9a-f]{64}", content_hash):
         return False
     folder = cache_dir(content_hash, cache_root)
     if not folder.is_dir():

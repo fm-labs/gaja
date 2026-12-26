@@ -22,25 +22,29 @@ def check_dependencies():
     available = {}
     try:
         import pdfplumber  # noqa: F401
+
         available["pdfplumber"] = True
     except ImportError:
         available["pdfplumber"] = False
 
     try:
+        import pdf2image  # noqa: F401
         import pytesseract  # noqa: F401
-        import pdf2image    # noqa: F401
+
         available["ocr"] = True
     except ImportError:
         available["ocr"] = False
 
     try:
         import pymupdf  # noqa: F401
+
         available["pymupdf"] = True
     except ImportError:
         available["pymupdf"] = False
 
     try:
-        from pypdf import PdfReader
+        import pypdf  # noqa: F401
+
         available["pypdf"] = True
     except ImportError:
         available["pypdf"] = False
@@ -51,6 +55,7 @@ def check_dependencies():
 def is_scanned(pdf_path: str) -> bool:
     """Detect whether a PDF lacks a text layer (i.e., is scanned/image-only)."""
     import pdfplumber
+
     with pdfplumber.open(pdf_path) as pdf:
         for page in pdf.pages[:3]:  # sample the first 3 pages
             text = page.extract_text()
@@ -75,9 +80,9 @@ def extract_with_pdfplumber(pdf_path: str, pages: list[int] | None = None, extra
                 continue
 
             page = pdf.pages[i]
-            output_parts.append(f"\n{'='*60}")
+            output_parts.append(f"\n{'=' * 60}")
             output_parts.append(f"  Page {i + 1} of {total}")
-            output_parts.append(f"{'='*60}\n")
+            output_parts.append(f"{'=' * 60}\n")
 
             text = page.extract_text()
             if text:
@@ -121,10 +126,10 @@ def extract_with_ocr(pdf_path: str, pages: list[int] | None = None) -> str:
         images = convert_from_path(pdf_path, dpi=200)
         page_numbers = list(range(1, len(images) + 1))
 
-    for page_num, image in zip(page_numbers, images):
-        output_parts.append(f"\n{'='*60}")
+    for page_num, image in zip(page_numbers, images, strict=False):
+        output_parts.append(f"\n{'=' * 60}")
         output_parts.append(f"  Page {page_num} (OCR)")
-        output_parts.append(f"{'='*60}\n")
+        output_parts.append(f"{'=' * 60}\n")
 
         text = pytesseract.image_to_string(image)
         output_parts.append(text if text.strip() else "[OCR returned no text for this page]")
@@ -170,7 +175,6 @@ def extract_text(pdf_path: str, pages: list[int] | None, force_ocr: bool = False
     raise Exception("Error: No PDF libraries found.")
 
 
-
 def main():
     parser = argparse.ArgumentParser(
         description="Extract text from PDF files.",
@@ -179,8 +183,14 @@ def main():
     )
     parser.add_argument("pdf", help="Path to the PDF file")
     parser.add_argument("--output", "-o", help="Save extracted text to this file (default: print to stdout)")
-    parser.add_argument("--pages", "-p", nargs="+", type=int, metavar="N",
-                        help="Extract only these page numbers (1-based), e.g. --pages 1 2 5")
+    parser.add_argument(
+        "--pages",
+        "-p",
+        nargs="+",
+        type=int,
+        metavar="N",
+        help="Extract only these page numbers (1-based), e.g. --pages 1 2 5",
+    )
     parser.add_argument("--ocr", action="store_true", help="Force OCR mode (even if a text layer exists)")
     parser.add_argument("--tables", action="store_true", help="Also extract tables (pdfplumber mode only)")
 

@@ -46,6 +46,8 @@ def extract_images_with_pdfreader(pdf_path):
     count = 0
     for page_num, page in enumerate(reader.pages):
         for image in page.images:
+            if image.data is None:
+                continue
             out_name = f"data/page{page_num + 1}_{image.name}"
             with open(out_name, "wb") as f:
                 f.write(image.data)
@@ -59,6 +61,6 @@ if __name__ == "__main__":
         print("Usage: python extract_text.py <path_to_pdf>")
         sys.exit(1)
 
-    #print(extract_text(sys.argv[1]))
-    #print(extract_images(sys.argv[1]))
+    # print(extract_text(sys.argv[1]))
+    # print(extract_images(sys.argv[1]))
     pymupdf_extract_ocr(sys.argv[1])

@@ -28,7 +28,7 @@ from gaja.pdfthumb import (
     generate_pdf_thumbnails_with_mupdf,
 )
 
-error_log = []
+error_log: list[tuple[Path, str]] = []
 
 DMS_CACHE_DIR = str(storage.CACHE_DIR)
 
@@ -36,9 +36,17 @@ DMS_FORCE_OCR = bool(os.environ.get("DMS_FORCE_OCR", "false").lower() == "true")
 
 # office documents (extracted with Tika)
 DMS_OFFICE_FILE_EXTS = (
-    ".doc", ".docx", ".odt", ".rtf",
-    ".xls", ".xlsx", ".ods", ".csv",
-    ".ppt", ".pptx", ".odp",
+    ".doc",
+    ".docx",
+    ".odt",
+    ".rtf",
+    ".xls",
+    ".xlsx",
+    ".ods",
+    ".csv",
+    ".ppt",
+    ".pptx",
+    ".odp",
 )
 DMS_SUPPORTED_FILE_EXTS = (".pdf", *DMS_OFFICE_FILE_EXTS)
 
@@ -176,8 +184,9 @@ def _process_pdf_document(pdf_path: Path, conn: sqlite3.Connection) -> None:
         error_log.append((pdf_path, str(e)))
 
     # Store Document record in DB (the thumbnail is found by its path in the cache, see storage.thumbnail)
-    _store_document(conn, pdf_path, content_hash, cache_dir, errors=error_log[errors_before:],
-                    page_count=_page_count(pdf_path))
+    _store_document(
+        conn, pdf_path, content_hash, cache_dir, errors=error_log[errors_before:], page_count=_page_count(pdf_path)
+    )
 
 
 # extracted text cache file name -> text method in the db
@@ -185,12 +194,12 @@ _TEXT_PASSES: dict[str, TextMethod] = {"1.txt": "pdfplumber", "2.txt": "pypdf", 
 
 
 def _store_document(
-        conn: sqlite3.Connection,
-        pdf_path: Path,
-        content_hash: str,
-        cache_dir: Path,
-        errors: list[tuple[Path, str]],
-        page_count: int | None = None,
+    conn: sqlite3.Connection,
+    pdf_path: Path,
+    content_hash: str,
+    cache_dir: Path,
+    errors: list[tuple[Path, str]],
+    page_count: int | None = None,
 ) -> None:
     try:
         stat = pdf_path.stat()
@@ -209,6 +218,7 @@ def _store_document(
                 error="\n".join(err for _, err in errors) or None,
             ),
         )
+        assert doc.id is not None  # set by the insert
         # store the texts from the cache (also those extracted in earlier runs)
         for file_name, method in _TEXT_PASSES.items():
             text_file = cache_dir / file_name
@@ -242,13 +252,14 @@ def _content_hash(conn: sqlite3.Connection, path: Path) -> str:
 def _int_or_none(value) -> int | None:
     try:
         return int(value[0] if isinstance(value, list) else value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
 def _page_count(path: Path) -> int | None:
     try:
         from pypdf import PdfReader
+
         return len(PdfReader(path).pages)
     except Exception:
         return None
@@ -271,8 +282,12 @@ def main():
     global DMS_CACHE_DIR
     parser = argparse.ArgumentParser(description="Index the PDF and office files of a folder (in place, never copied).")
     parser.add_argument("pdf_dir", help="folder of the files to index")
-    parser.add_argument("--cache", type=Path, default=storage.CACHE_DIR,
-                        help=f"cache of the texts and thumbnails (default: {storage.CACHE_DIR})")
+    parser.add_argument(
+        "--cache",
+        type=Path,
+        default=storage.CACHE_DIR,
+        help=f"cache of the texts and thumbnails (default: {storage.CACHE_DIR})",
+    )
     parser.add_argument("--db", type=Path, default=dmsdb.DB_FILE, help=f"database (default: {dmsdb.DB_FILE})")
     args = parser.parse_args()
     DMS_CACHE_DIR = str(args.cache)

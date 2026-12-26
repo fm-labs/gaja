@@ -30,14 +30,14 @@ from typing import Any
 
 import pydantic
 
-VIEWS_FILE = Path(os.environ.get('GAJA_DMS_VIEWS', './data/gaja/views.json'))
-NO_TYPE = '-'  # as dmsdb.NO_TYPE: documents without a type
+VIEWS_FILE = Path(os.environ.get("GAJA_DMS_VIEWS", "./data/gaja/views.json"))
+NO_TYPE = "-"  # as dmsdb.NO_TYPE: documents without a type
 
 Scalar = str | int | float | bool | None
 
 
 class ViewRule(pydantic.BaseModel):
-    model_config = pydantic.ConfigDict(extra='forbid')
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     path: str | list[str] | None = None  # glob pattern(s) on documents.path
     dir: str | list[str] | None = None  # glob pattern(s) on documents.dir
@@ -45,10 +45,10 @@ class ViewRule(pydantic.BaseModel):
     tags: list[str] = pydantic.Field(default_factory=list)  # all of them
     metadata: dict[str, Scalar | list[Scalar]] = pydantic.Field(default_factory=dict)
 
-    @pydantic.model_validator(mode='after')
+    @pydantic.model_validator(mode="after")
     def _has_condition(self) -> ViewRule:
         if self.path is None and self.dir is None and self.type is None and not self.tags and not self.metadata:
-            raise ValueError('a rule needs a condition (path, dir, type, tags or metadata)')
+            raise ValueError("a rule needs a condition (path, dir, type, tags or metadata)")
         return self
 
     def matches(self, path: str, dir: str, type: str | None, tags: list[str], metadata: dict[str, Any]) -> bool:
@@ -64,9 +64,9 @@ class ViewRule(pydantic.BaseModel):
 
 
 class View(pydantic.BaseModel):
-    model_config = pydantic.ConfigDict(extra='forbid')
+    model_config = pydantic.ConfigDict(extra="forbid")
 
-    key: str = pydantic.Field(pattern=r'^[a-z0-9][a-z0-9_-]*$')  # in the URL (?view=)
+    key: str = pydantic.Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")  # in the URL (?view=)
     name: str = pydantic.Field(min_length=1)
     description: str | None = None
     rules: list[ViewRule] = pydantic.Field(min_length=1)
@@ -76,15 +76,15 @@ class View(pydantic.BaseModel):
 
 
 class Views(pydantic.BaseModel):
-    model_config = pydantic.ConfigDict(extra='forbid')
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     views: list[View]
 
-    @pydantic.model_validator(mode='after')
+    @pydantic.model_validator(mode="after")
     def _unique_keys(self) -> Views:
         keys = [v.key for v in self.views]
         if dupes := sorted({k for k in keys if keys.count(k) > 1}):
-            raise ValueError(f'duplicate view keys: {", ".join(dupes)}')
+            raise ValueError(f"duplicate view keys: {', '.join(dupes)}")
         return self
 
 
@@ -107,7 +107,7 @@ def _glob(value: str, patterns: str | list[str]) -> bool:
 
 def _value_matches(value: Any, expected: Scalar) -> bool:
     if expected is None:
-        return value is None or value == ''
+        return value is None or value == ""
     if value is None:
         return False
     if isinstance(expected, str):
@@ -132,12 +132,12 @@ def _sql_match(view_json: str, path: str, dir: str, type: str | None, tags: str 
     )
 
 
-def sql_match(table: str = '') -> str:
+def sql_match(table: str = "") -> str:
     """The SQL condition of a view on the documents (``table``: their alias); its parameter: the view's JSON."""
-    t = f'{table}.' if table else ''
-    return f'dms_view_match(?, {t}path, {t}dir, {t}type, {t}tags, {t}metadata)'
+    t = f"{table}." if table else ""
+    return f"dms_view_match(?, {t}path, {t}dir, {t}type, {t}tags, {t}metadata)"
 
 
 def register(conn: sqlite3.Connection) -> None:
     """Register ``dms_view_match(view_json, path, dir, type, tags, metadata)`` on a sqlite3 connection."""
-    conn.create_function('dms_view_match', 6, _sql_match, deterministic=True)
+    conn.create_function("dms_view_match", 6, _sql_match, deterministic=True)

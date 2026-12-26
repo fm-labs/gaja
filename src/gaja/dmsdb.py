@@ -24,25 +24,25 @@ import sqlite3
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any, cast, get_args
 
 import jsonschema
 
 from gaja import views
 from gaja.documents import Document, DocumentStatus, DocumentType, ReviewStatus, SearchHit, TextMethod
 
-DB_FILE = Path(os.environ.get('GAJA_DMS_DB', './data/gaja.db'))
+DB_FILE = Path(os.environ.get("GAJA_DMS_DB", "./data/gaja.db"))
 
 SCHEMA_VERSION = 6
 
 # The metadata fields every document has (edited on the detail page), and the document columns edited with them:
 # a type's schema can't define properties of these names.
-BASE_FIELDS = ('title', 'date', 'notes')
+BASE_FIELDS = ("title", "date", "notes")
 # the record of gaja-tag in the metadata: which value was set by which rule or LLM (written by gaja.tag only)
-TAGGING = 'tagging'
+TAGGING = "tagging"
 # the ``type`` filter value for documents without a type (a type key starts with a letter or digit)
-NO_TYPE = '-'
-RESERVED_PROPERTIES = (*BASE_FIELDS, 'type', 'tags', 'review', TAGGING)
+NO_TYPE = "-"
+RESERVED_PROPERTIES = (*BASE_FIELDS, "type", "tags", "review", TAGGING)
 
 STATUSES: tuple[str, ...] = get_args(DocumentStatus)
 REVIEW_STATUSES: tuple[str, ...] = get_args(ReviewStatus)
@@ -69,12 +69,12 @@ class Invalid(DbError):
     """Invalid values; ``errors``: message by field (a metadata property, or ``type`` / ``metadata_schema`` …)."""
 
     def __init__(self, errors: dict[str, str]) -> None:
-        super().__init__('; '.join(f'{k}: {v}' for k, v in errors.items()))
+        super().__init__("; ".join(f"{k}: {v}" for k, v in errors.items()))
         self.errors = errors
 
 
 def _one_of(values: tuple[str, ...]) -> str:
-    return ', '.join(f"'{v}'" for v in values)
+    return ", ".join(f"'{v}'" for v in values)
 
 
 _REVIEW_COLUMN = f"review TEXT NOT NULL DEFAULT 'new' CHECK (review IN ({_one_of(REVIEW_STATUSES)}))"
@@ -100,19 +100,19 @@ _TEXTS_TRIGGERS = (
         INSERT INTO document_texts_fts (rowid, text) VALUES (new.id, new.text);
     END""",
 )
-_TEXTS_TRIGGERS_SQL = ';\n    '.join(_TEXTS_TRIGGERS)
+_TEXTS_TRIGGERS_SQL = ";\n    ".join(_TEXTS_TRIGGERS)
 
 # Upgrades of an older schema in place, by the version they start from (a statement, or several in order): the edited
 # data is kept.
 MIGRATIONS: dict[int, str | tuple[str, ...]] = {
-    3: f'ALTER TABLE documents ADD COLUMN {_REVIEW_COLUMN};',  # 4: the review status
+    3: f"ALTER TABLE documents ADD COLUMN {_REVIEW_COLUMN};",  # 4: the review status
     # 5: the text method 'tika': rebuild document_texts with the new CHECK (same ids, so the FTS index stays valid)
     4: (
-        _TEXTS_TABLE.replace('CREATE TABLE document_texts', 'CREATE TABLE document_texts_new', 1),
-        'INSERT INTO document_texts_new (id, document_id, method, text, created_at) '
-        'SELECT id, document_id, method, text, created_at FROM document_texts',
-        'DROP TABLE document_texts',
-        'ALTER TABLE document_texts_new RENAME TO document_texts',
+        _TEXTS_TABLE.replace("CREATE TABLE document_texts", "CREATE TABLE document_texts_new", 1),
+        "INSERT INTO document_texts_new (id, document_id, method, text, created_at) "
+        "SELECT id, document_id, method, text, created_at FROM document_texts",
+        "DROP TABLE document_texts",
+        "ALTER TABLE document_texts_new RENAME TO document_texts",
         *_TEXTS_TRIGGERS,
     ),
     # 6: documents are indexed in place, no longer copied into a storage directory: the storage copy's path
@@ -163,23 +163,23 @@ SCHEMA = f"""
 
 # Columns written by upsert_document (all but id and the timestamps).
 _DOCUMENT_COLUMNS = (
-    'path',
-    'name',
-    'dir',
-    'size',
-    'mtime',
-    'content_hash',
-    'page_count',
-    'status',
-    'error',
-    'type',
-    'tags',
-    'metadata',
+    "path",
+    "name",
+    "dir",
+    "size",
+    "mtime",
+    "content_hash",
+    "page_count",
+    "status",
+    "error",
+    "type",
+    "tags",
+    "metadata",
 )
 
 # Columns the ingest doesn't fill: an upsert without a value keeps the stored one. ``review`` is no column of the
 # upsert at all: a new document is 'new', the ingest never changes it.
-_EDITED_COLUMNS = ('type', 'tags', 'metadata')
+_EDITED_COLUMNS = ("type", "tags", "metadata")
 
 
 # ------------------------------------------------------------------ connection / schema
@@ -189,22 +189,22 @@ def connect(db_file: Path = DB_FILE, *, create: bool = True, seed: bool = True) 
     """Open (and by default create) gaja.db; an empty database gets the schema and, with ``seed``, the seed document
     types (``gaja.seed``)."""
     if not create and not db_file.exists():
-        raise DatabaseNotFound(f'database not found: {db_file}')
-    if str(db_file) != ':memory:':
+        raise DatabaseNotFound(f"database not found: {db_file}")
+    if str(db_file) != ":memory:":
         db_file.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_file, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     views.register(conn)  # dms_view_match: the view filter
-    conn.execute('PRAGMA foreign_keys = ON')
-    conn.execute('PRAGMA busy_timeout = 5000')
-    if str(db_file) != ':memory:':
-        conn.execute('PRAGMA journal_mode = WAL')
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 5000")
+    if str(db_file) != ":memory:":
+        conn.execute("PRAGMA journal_mode = WAL")
     create_schema(conn, seed=seed)
     return conn
 
 
 def schema_version(conn: sqlite3.Connection) -> int:
-    version: int = conn.execute('PRAGMA user_version').fetchone()[0]
+    version: int = conn.execute("PRAGMA user_version").fetchone()[0]
     return version
 
 
@@ -218,8 +218,8 @@ def create_schema(conn: sqlite3.Connection, *, seed: bool = True) -> None:
         _migrate(conn)
         return
     if version or conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table'").fetchone():
-        raise DbError(f'database schema version {version} is not {SCHEMA_VERSION}: rebuild it (re-ingest)')
-    conn.executescript(f'BEGIN;\n{SCHEMA}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;')
+        raise DbError(f"database schema version {version} is not {SCHEMA_VERSION}: rebuild it (re-ingest)")
+    conn.executescript(f"BEGIN;\n{SCHEMA}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;")
     if seed:
         from gaja.seed import seed_types  # gaja.seed uses this module
 
@@ -229,7 +229,7 @@ def create_schema(conn: sqlite3.Connection, *, seed: bool = True) -> None:
 def _migrate(conn: sqlite3.Connection) -> None:
     """Upgrade the schema to SCHEMA_VERSION, under the write lock: the server's requests connect at the same time, the
     first one upgrades, the others find the new version."""
-    conn.execute('BEGIN IMMEDIATE')
+    conn.execute("BEGIN IMMEDIATE")
     try:
         version = schema_version(conn)
         while version < SCHEMA_VERSION:
@@ -237,16 +237,16 @@ def _migrate(conn: sqlite3.Connection) -> None:
             for statement in (statements,) if isinstance(statements, str) else statements:
                 conn.execute(statement)
             version += 1
-        conn.execute(f'PRAGMA user_version = {version}')
-        conn.execute('COMMIT')
+        conn.execute(f"PRAGMA user_version = {version}")
+        conn.execute("COMMIT")
     except BaseException:
-        conn.execute('ROLLBACK')
+        conn.execute("ROLLBACK")
         raise
 
 
 def now() -> str:
     """Current UTC time as ISO-8601 text."""
-    return datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 # ------------------------------------------------------------------ documents
@@ -258,7 +258,7 @@ def _json(value: Any) -> str:
 
 def _to_document(row: sqlite3.Row | dict[str, Any]) -> Document:
     record = {key: row[key] for key in row.keys()}
-    for key in ('metadata', 'tags'):
+    for key in ("metadata", "tags"):
         if isinstance(record.get(key), str):
             record[key] = json.loads(record[key])
     return Document.model_validate(record)
@@ -268,41 +268,41 @@ def upsert_document(conn: sqlite3.Connection, doc: Document) -> Document:
     """Insert the document, or update the one with the same path; returns the stored document.
     An update keeps the stored ``type``, ``tags`` and ``metadata`` if the document has none (the ingest)."""
     values: dict[str, Any] = doc.model_dump(include=set(_DOCUMENT_COLUMNS))
-    values['metadata'] = _json(doc.metadata) if doc.metadata else None
-    values['tags'] = _json(normalize_tags(doc.tags)) if doc.tags else None
+    values["metadata"] = _json(doc.metadata) if doc.metadata else None
+    values["tags"] = _json(normalize_tags(doc.tags)) if doc.tags else None
     ts = now()
-    columns = ', '.join(_DOCUMENT_COLUMNS)
-    placeholders = ', '.join(f"coalesce(:{c}, '[]')" if c == 'tags' else f':{c}' for c in _DOCUMENT_COLUMNS)
+    columns = ", ".join(_DOCUMENT_COLUMNS)
+    placeholders = ", ".join(f"coalesce(:{c}, '[]')" if c == "tags" else f":{c}" for c in _DOCUMENT_COLUMNS)
     # type, tags and metadata are edited in the UI: a document without them (the ingest) keeps the stored ones
-    keep = '{c} = CASE WHEN :{c} IS NULL THEN {c} ELSE excluded.{c} END'
-    updates = ', '.join(
-        (keep if c in _EDITED_COLUMNS else '{c} = excluded.{c}').format(c=c) for c in _DOCUMENT_COLUMNS if c != 'path'
+    keep = "{c} = CASE WHEN :{c} IS NULL THEN {c} ELSE excluded.{c} END"
+    updates = ", ".join(
+        (keep if c in _EDITED_COLUMNS else "{c} = excluded.{c}").format(c=c) for c in _DOCUMENT_COLUMNS if c != "path"
     )
     with conn:
         row = conn.execute(
-            f'INSERT INTO documents ({columns}, created_at, updated_at) VALUES ({placeholders}, :ts, :ts) '
-            f'ON CONFLICT (path) DO UPDATE SET {updates}, updated_at = excluded.updated_at RETURNING id',
-            {**values, 'ts': ts},
+            f"INSERT INTO documents ({columns}, created_at, updated_at) VALUES ({placeholders}, :ts, :ts) "
+            f"ON CONFLICT (path) DO UPDATE SET {updates}, updated_at = excluded.updated_at RETURNING id",
+            {**values, "ts": ts},
         ).fetchone()
-    return get_document(conn, int(row['id']))
+    return get_document(conn, int(row["id"]))
 
 
 def get_document(conn: sqlite3.Connection, document_id: int) -> Document:
-    row = conn.execute('SELECT * FROM documents WHERE id = ?', (document_id,)).fetchone()
+    row = conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
     if row is None:
-        raise NotFound(f'document {document_id} not found')
+        raise NotFound(f"document {document_id} not found")
     return _to_document(row)
 
 
 def find_document(conn: sqlite3.Connection, path: str | Path) -> Document | None:
     """The document with this (absolute) path, or None."""
-    row = conn.execute('SELECT * FROM documents WHERE path = ?', (str(path),)).fetchone()
+    row = conn.execute("SELECT * FROM documents WHERE path = ?", (str(path),)).fetchone()
     return None if row is None else _to_document(row)
 
 
 def find_by_hash(conn: sqlite3.Connection, content_hash: str) -> list[Document]:
     """All documents with this content hash (duplicates)."""
-    rows = conn.execute('SELECT * FROM documents WHERE content_hash = ? ORDER BY path', (content_hash,))
+    rows = conn.execute("SELECT * FROM documents WHERE content_hash = ? ORDER BY path", (content_hash,))
     return [_to_document(r) for r in rows]
 
 
@@ -310,9 +310,9 @@ def find_duplicates(conn: sqlite3.Connection) -> list[list[Document]]:
     """The documents sharing their content hash with another one: a group per hash, each by path, the groups by
     their first path."""
     rows = conn.execute(
-        'SELECT * FROM documents WHERE content_hash IN '
-        '(SELECT content_hash FROM documents WHERE content_hash IS NOT NULL GROUP BY content_hash HAVING count(*) > 1) '
-        'ORDER BY content_hash, path'
+        "SELECT * FROM documents WHERE content_hash IN "
+        "(SELECT content_hash FROM documents WHERE content_hash IS NOT NULL GROUP BY content_hash HAVING count(*) > 1) "
+        "ORDER BY content_hash, path"
     )
     docs = [_to_document(r) for r in rows]
     groups = [list(g) for _, g in itertools.groupby(docs, key=lambda d: d.content_hash)]
@@ -320,7 +320,7 @@ def find_duplicates(conn: sqlite3.Connection) -> list[list[Document]]:
 
 
 def _like_escape(text: str) -> str:
-    return text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _list_filter(
@@ -336,30 +336,30 @@ def _list_filter(
     where: list[str] = []
     params: list[Any] = []
     if review is not None:
-        where.append('review = ?')
+        where.append("review = ?")
         params.append(review)
     if type == NO_TYPE:
-        where.append('type IS NULL')
+        where.append("type IS NULL")
     elif type is not None:
-        where.append('type = ?')
+        where.append("type = ?")
         params.append(type)
     if tag is not None:
-        where.append('EXISTS (SELECT 1 FROM json_each(documents.tags) WHERE value = ?)')
+        where.append("EXISTS (SELECT 1 FROM json_each(documents.tags) WHERE value = ?)")
         params.append(tag)
     if dir is not None:
-        dir = dir.rstrip('/')
+        dir = dir.rstrip("/")
         where.append("(dir = ? OR dir LIKE ? ESCAPE '\\')")
-        params += [dir, f'{_like_escape(dir)}/%']
+        params += [dir, f"{_like_escape(dir)}/%"]
     if status is not None:
-        where.append('status = ?')
+        where.append("status = ?")
         params.append(status)
     if view is not None:
         where.append(views.sql_match())
         params.append(view.model_dump_json())
-    for word in (q or '').split():
+    for word in (q or "").split():
         where.append("path LIKE ? ESCAPE '\\'")  # path contains the name; LIKE ignores ASCII case
-        params.append(f'%{_like_escape(word)}%')
-    return (' WHERE ' + ' AND '.join(where) if where else ''), params
+        params.append(f"%{_like_escape(word)}%")
+    return (" WHERE " + " AND ".join(where) if where else ""), params
 
 
 def list_documents(
@@ -379,7 +379,7 @@ def list_documents(
     occur in the path (incl. the file name), ``type`` / ``tag`` / ``review``: documents of that type / with that tag /
     review status, ``view``: the documents in the view (``gaja.views``). ``limit=None``: all."""
     where, params = _list_filter(dir, status, q, type, tag, review, view)
-    sql = f'SELECT * FROM documents{where} ORDER BY path LIMIT ? OFFSET ?'
+    sql = f"SELECT * FROM documents{where} ORDER BY path LIMIT ? OFFSET ?"
     return [_to_document(r) for r in conn.execute(sql, [*params, -1 if limit is None else limit, offset])]
 
 
@@ -396,7 +396,7 @@ def count_documents(
 ) -> int:
     """Number of documents list_documents would return without limit / offset."""
     where, params = _list_filter(dir, status, q, type, tag, review, view)
-    n: int = conn.execute(f'SELECT count(*) FROM documents{where}', params).fetchone()[0]
+    n: int = conn.execute(f"SELECT count(*) FROM documents{where}", params).fetchone()[0]
     return n
 
 
@@ -415,19 +415,19 @@ def validate_metadata(doc_type: DocumentType | None, metadata: dict[str, Any], *
     schema = doc_type.metadata_schema if doc_type else None
     if not schema:
         return
-    defined = schema.get('properties', {})
+    defined = schema.get("properties", {})
     values = {k: v for k, v in metadata.items() if k in defined}
     errors: dict[str, str] = {}
     for err in jsonschema.Draft202012Validator(schema).iter_errors(values):
-        if err.validator == 'required':
+        if err.validator == "required":
             if not required:
                 continue
             # 'x' is a required property: at the property, not at the object
-            missing = [p for p in err.validator_value if p not in values]
+            missing = [p for p in cast(list[str], err.validator_value) if p not in values]
             for p in missing:
-                errors.setdefault(p, 'required')
+                errors.setdefault(p, "required")
         else:
-            field = str(err.absolute_path[0]) if err.absolute_path else 'metadata'
+            field = str(err.absolute_path[0]) if err.absolute_path else "metadata"
             errors.setdefault(field, err.message)
     if errors:
         raise Invalid(errors)
@@ -456,7 +456,7 @@ def _edited(
     if new_type is not None:
         doc_type = find_type(conn, new_type)
         if doc_type is None:
-            raise Invalid({'type': f'unknown document type: {new_type}'})
+            raise Invalid({"type": f"unknown document type: {new_type}"})
     if full_check:
         validate_metadata(doc_type, merged)
     else:
@@ -480,7 +480,7 @@ def update_document(
     new_type, new_tags, merged = _edited(conn, doc, metadata, type, doc.tags if tags is None else tags)
     with conn:
         conn.execute(
-            'UPDATE documents SET type = ?, tags = ?, metadata = ?, review = ?, updated_at = ? WHERE id = ?',
+            "UPDATE documents SET type = ?, tags = ?, metadata = ?, review = ?, updated_at = ? WHERE id = ?",
             (new_type, _json(new_tags), _json(merged) if merged else None, review or doc.review, now(), document_id),
         )
     return get_document(conn, document_id)
@@ -520,19 +520,19 @@ def update_documents(
     if failed:
         raise Invalid(
             {
-                field: '; '.join(f'{msg} ({_names(names)})' for msg, names in by_msg.items())
+                field: "; ".join(f"{msg} ({_names(names)})" for msg, names in by_msg.items())
                 for field, by_msg in failed.items()
             }
         )
     with conn:
         conn.executemany(
-            'UPDATE documents SET type = ?, tags = ?, metadata = ?, review = ?, updated_at = ? WHERE id = ?', updates
+            "UPDATE documents SET type = ?, tags = ?, metadata = ?, review = ?, updated_at = ? WHERE id = ?", updates
         )
     return len(updates)
 
 
 def _names(names: list[str], shown: int = 3) -> str:
-    return ', '.join(names[:shown]) + (f', +{len(names) - shown}' if len(names) > shown else '')
+    return ", ".join(names[:shown]) + (f", +{len(names) - shown}" if len(names) > shown else "")
 
 
 def update_metadata(conn: sqlite3.Connection, document_id: int, changes: dict[str, Any]) -> Document:
@@ -543,18 +543,18 @@ def update_metadata(conn: sqlite3.Connection, document_id: int, changes: dict[st
 def list_tags(conn: sqlite3.Connection) -> list[tuple[str, int]]:
     """All tags in use with their number of documents, by name."""
     rows = conn.execute(
-        'SELECT j.value AS tag, count(*) AS n FROM documents, json_each(documents.tags) j '
-        'GROUP BY j.value ORDER BY j.value'
+        "SELECT j.value AS tag, count(*) AS n FROM documents, json_each(documents.tags) j "
+        "GROUP BY j.value ORDER BY j.value"
     )
-    return [(r['tag'], r['n']) for r in rows]
+    return [(r["tag"], r["n"]) for r in rows]
 
 
 def delete_document(conn: sqlite3.Connection, document_id: int) -> None:
     """Remove the document and its texts (e.g. when the file is gone)."""
     with conn:
-        cur = conn.execute('DELETE FROM documents WHERE id = ?', (document_id,))
+        cur = conn.execute("DELETE FROM documents WHERE id = ?", (document_id,))
     if cur.rowcount == 0:
-        raise NotFound(f'document {document_id} not found')
+        raise NotFound(f"document {document_id} not found")
 
 
 def delete_documents(conn: sqlite3.Connection, document_ids: list[int]) -> list[Document]:
@@ -562,7 +562,7 @@ def delete_documents(conn: sqlite3.Connection, document_ids: list[int]) -> list[
     removed); returns the removed documents (their files are left to the caller)."""
     docs = [get_document(conn, document_id) for document_id in dict.fromkeys(document_ids)]
     with conn:
-        conn.executemany('DELETE FROM documents WHERE id = ?', [(doc.id,) for doc in docs])
+        conn.executemany("DELETE FROM documents WHERE id = ?", [(doc.id,) for doc in docs])
     return docs
 
 
@@ -571,8 +571,8 @@ def delete_documents(conn: sqlite3.Connection, document_ids: list[int]) -> list[
 
 def _to_type(row: sqlite3.Row) -> DocumentType:
     record = {key: row[key] for key in row.keys()}
-    if isinstance(record.get('metadata_schema'), str):
-        record['metadata_schema'] = json.loads(record['metadata_schema'])
+    if isinstance(record.get("metadata_schema"), str):
+        record["metadata_schema"] = json.loads(record["metadata_schema"])
     return DocumentType.model_validate(record)
 
 
@@ -584,37 +584,37 @@ def check_schema(schema: dict[str, Any] | None) -> None:
     try:
         jsonschema.Draft202012Validator.check_schema(schema)
     except jsonschema.SchemaError as err:
-        raise Invalid({'metadata_schema': f'invalid JSON schema: {err.message}'}) from err
-    if schema.get('type', 'object') != 'object':
-        raise Invalid({'metadata_schema': "the schema must describe an object ('type': 'object')"})
-    properties = schema.get('properties', {})
+        raise Invalid({"metadata_schema": f"invalid JSON schema: {err.message}"}) from err
+    if schema.get("type", "object") != "object":
+        raise Invalid({"metadata_schema": "the schema must describe an object ('type': 'object')"})
+    properties = schema.get("properties", {})
     reserved = [p for p in properties if p in RESERVED_PROPERTIES]
     if reserved:
-        raise Invalid({'metadata_schema': f'reserved property names: {", ".join(reserved)}'})
+        raise Invalid({"metadata_schema": f"reserved property names: {', '.join(reserved)}"})
 
 
 def list_types(conn: sqlite3.Connection) -> list[DocumentType]:
     """All document types, by name."""
-    return [_to_type(r) for r in conn.execute('SELECT * FROM document_types ORDER BY name COLLATE NOCASE, key')]
+    return [_to_type(r) for r in conn.execute("SELECT * FROM document_types ORDER BY name COLLATE NOCASE, key")]
 
 
 def get_type(conn: sqlite3.Connection, type_id: int) -> DocumentType:
-    row = conn.execute('SELECT * FROM document_types WHERE id = ?', (type_id,)).fetchone()
+    row = conn.execute("SELECT * FROM document_types WHERE id = ?", (type_id,)).fetchone()
     if row is None:
-        raise NotFound(f'document type {type_id} not found')
+        raise NotFound(f"document type {type_id} not found")
     return _to_type(row)
 
 
 def find_type(conn: sqlite3.Connection, key: str) -> DocumentType | None:
     """The document type with this key, or None."""
-    row = conn.execute('SELECT * FROM document_types WHERE key = ?', (key,)).fetchone()
+    row = conn.execute("SELECT * FROM document_types WHERE key = ?", (key,)).fetchone()
     return None if row is None else _to_type(row)
 
 
 def _type_values(doc_type: DocumentType) -> dict[str, Any]:
     check_schema(doc_type.metadata_schema)
-    values = doc_type.model_dump(include={'key', 'name', 'description'})
-    values['metadata_schema'] = _json(doc_type.metadata_schema) if doc_type.metadata_schema else None
+    values = doc_type.model_dump(include={"key", "name", "description"})
+    values["metadata_schema"] = _json(doc_type.metadata_schema) if doc_type.metadata_schema else None
     return values
 
 
@@ -622,15 +622,15 @@ def create_type(conn: sqlite3.Connection, doc_type: DocumentType) -> DocumentTyp
     """Store a new document type; a key in use raises :class:`Invalid`."""
     values = _type_values(doc_type)
     if find_type(conn, doc_type.key):
-        raise Invalid({'key': f'key in use: {doc_type.key}'})
+        raise Invalid({"key": f"key in use: {doc_type.key}"})
     ts = now()
     with conn:
         row = conn.execute(
-            'INSERT INTO document_types (key, name, description, metadata_schema, created_at, updated_at) '
-            'VALUES (:key, :name, :description, :metadata_schema, :ts, :ts) RETURNING id',
-            {**values, 'ts': ts},
+            "INSERT INTO document_types (key, name, description, metadata_schema, created_at, updated_at) "
+            "VALUES (:key, :name, :description, :metadata_schema, :ts, :ts) RETURNING id",
+            {**values, "ts": ts},
         ).fetchone()
-    return get_type(conn, int(row['id']))
+    return get_type(conn, int(row["id"]))
 
 
 def update_type(conn: sqlite3.Connection, type_id: int, doc_type: DocumentType) -> DocumentType:
@@ -640,30 +640,30 @@ def update_type(conn: sqlite3.Connection, type_id: int, doc_type: DocumentType) 
     values = _type_values(doc_type)
     other = find_type(conn, doc_type.key)
     if other and other.id != type_id:
-        raise Invalid({'key': f'key in use: {doc_type.key}'})
+        raise Invalid({"key": f"key in use: {doc_type.key}"})
     with conn:
         conn.execute(
-            'UPDATE document_types SET key = :key, name = :name, description = :description, '
-            'metadata_schema = :metadata_schema, updated_at = :ts WHERE id = :id',
-            {**values, 'ts': now(), 'id': type_id},
+            "UPDATE document_types SET key = :key, name = :name, description = :description, "
+            "metadata_schema = :metadata_schema, updated_at = :ts WHERE id = :id",
+            {**values, "ts": now(), "id": type_id},
         )
     return get_type(conn, type_id)
 
 
 def count_type_documents(conn: sqlite3.Connection) -> dict[str, int]:
     """Number of documents by type key (types without documents are missing)."""
-    rows = conn.execute('SELECT type, count(*) AS n FROM documents WHERE type IS NOT NULL GROUP BY type')
-    return {r['type']: r['n'] for r in rows}
+    rows = conn.execute("SELECT type, count(*) AS n FROM documents WHERE type IS NOT NULL GROUP BY type")
+    return {r["type"]: r["n"] for r in rows}
 
 
 def delete_type(conn: sqlite3.Connection, type_id: int) -> None:
     """Remove a document type; raises :class:`InUse` while documents have it."""
     doc_type = get_type(conn, type_id)
-    n = conn.execute('SELECT count(*) FROM documents WHERE type = ?', (doc_type.key,)).fetchone()[0]
+    n = conn.execute("SELECT count(*) FROM documents WHERE type = ?", (doc_type.key,)).fetchone()[0]
     if n:
-        raise InUse(f'document type {doc_type.key} is used by {n} document(s)')
+        raise InUse(f"document type {doc_type.key} is used by {n} document(s)")
     with conn:
-        conn.execute('DELETE FROM document_types WHERE id = ?', (type_id,))
+        conn.execute("DELETE FROM document_types WHERE id = ?", (type_id,))
 
 
 # ------------------------------------------------------------------ texts
@@ -673,16 +673,16 @@ def set_text(conn: sqlite3.Connection, document_id: int, method: TextMethod, tex
     """Store (or replace) the text a method extracted from the document."""
     with conn:
         conn.execute(
-            'INSERT INTO document_texts (document_id, method, text, created_at) VALUES (?, ?, ?, ?) '
-            'ON CONFLICT (document_id, method) DO UPDATE SET text = excluded.text, created_at = excluded.created_at',
+            "INSERT INTO document_texts (document_id, method, text, created_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (document_id, method) DO UPDATE SET text = excluded.text, created_at = excluded.created_at",
             (document_id, method, text, now()),
         )
 
 
 def get_texts(conn: sqlite3.Connection, document_id: int) -> dict[str, str]:
     """The document's extracted texts as {method: text}."""
-    rows = conn.execute('SELECT method, text FROM document_texts WHERE document_id = ?', (document_id,))
-    return {r['method']: r['text'] for r in rows}
+    rows = conn.execute("SELECT method, text FROM document_texts WHERE document_id = ?", (document_id,))
+    return {r["method"]: r["text"] for r in rows}
 
 
 # ------------------------------------------------------------------ search
@@ -691,7 +691,7 @@ def get_texts(conn: sqlite3.Connection, document_id: int) -> dict[str, str]:
 def _fts_query(query: str) -> str:
     """User input as an FTS5 query: every word must occur (quoted, so no FTS syntax errors)."""
     words = query.split()
-    return ' '.join('"' + w.replace('"', '""') + '"' for w in words)
+    return " ".join('"' + w.replace('"', '""') + '"' for w in words)
 
 
 def search(
@@ -704,7 +704,7 @@ def search(
     review: ReviewStatus | None = None,
     view: views.View | None = None,
     limit: int = 20,
-    mark: tuple[str, str] = ('[', ']'),
+    mark: tuple[str, str] = ("[", "]"),
 ) -> list[SearchHit]:
     """Full-text search over the extracted texts; one hit (the best matching text) per document, best first.
     ``status`` / ``type`` / ``tag`` / ``review``: only documents with that status, of that type, with that tag, with
@@ -716,23 +716,23 @@ def search(
     filters: list[str] = []
     params: list[Any] = []
     if status is not None:
-        filters.append('AND d.status = ?')
+        filters.append("AND d.status = ?")
         params.append(status)
     if type == NO_TYPE:
-        filters.append('AND d.type IS NULL')
+        filters.append("AND d.type IS NULL")
     elif type is not None:
-        filters.append('AND d.type = ?')
+        filters.append("AND d.type = ?")
         params.append(type)
     if tag is not None:
-        filters.append('AND EXISTS (SELECT 1 FROM json_each(d.tags) WHERE value = ?)')
+        filters.append("AND EXISTS (SELECT 1 FROM json_each(d.tags) WHERE value = ?)")
         params.append(tag)
     if review is not None:
-        filters.append('AND d.review = ?')
+        filters.append("AND d.review = ?")
         params.append(review)
     if view is not None:
-        filters.append('AND ' + views.sql_match('d'))
+        filters.append("AND " + views.sql_match("d"))
         params.append(view.model_dump_json())
-    doc_filter = ' '.join(filters)
+    doc_filter = " ".join(filters)
     rows = conn.execute(
         f"""
         SELECT d.*, t.method AS hit_method, bm25(document_texts_fts) AS hit_rank,
@@ -748,14 +748,14 @@ def search(
     ).fetchall()
     hits: dict[int, SearchHit] = {}
     for row in rows:
-        if row['id'] in hits:
+        if row["id"] in hits:
             continue
-        doc_row = {k: row[k] for k in row.keys() if not k.startswith('hit_')}
-        hits[row['id']] = SearchHit(
+        doc_row = {k: row[k] for k in row.keys() if not k.startswith("hit_")}
+        hits[row["id"]] = SearchHit(
             document=_to_document(doc_row),
-            method=row['hit_method'],
-            snippet=row['hit_snippet'],
-            rank=row['hit_rank'],
+            method=row["hit_method"],
+            snippet=row["hit_snippet"],
+            rank=row["hit_rank"],
         )
         if len(hits) == limit:
             break

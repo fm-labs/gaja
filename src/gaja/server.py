@@ -28,17 +28,17 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
 
-from gaja import dmsdb, dms_routes, storage, views
+from gaja import dms_routes, dmsdb, storage, views
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-UI_DIR = Path(os.getenv('GAJA_UI_DIR', ROOT_DIR / 'ui' / 'dist'))
-DEFAULT_HOST = os.getenv('HOST', '127.0.0.1')
-DEFAULT_PORT = int(os.getenv('PORT', '8088'))
+UI_DIR = Path(os.getenv("GAJA_UI_DIR", ROOT_DIR / "ui" / "dist"))
+DEFAULT_HOST = os.getenv("HOST", "127.0.0.1")
+DEFAULT_PORT = int(os.getenv("PORT", "8088"))
 
 
 app = FastAPI(
-    title='Gaja',
-    description='Gaja document management: documents, texts, types, views and data quality (/api/v1)',
+    title="Gaja",
+    description="Gaja document management: documents, texts, types, views and data quality (/api/v1)",
 )
 dms_routes.install(app)
 app.state.ui_dir = UI_DIR
@@ -47,10 +47,10 @@ app.state.ui_dir = UI_DIR
 # exposing the server beyond localhost.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=['*'],
-    allow_methods=['*'],
-    allow_headers=['*'],
-    expose_headers=['Location', 'Content-Disposition'],
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["Location", "Content-Disposition"],
 )
 
 # ------------------------------------------------------------------ web UI
@@ -61,8 +61,8 @@ class UiStaticFiles(StaticFiles):
 
     def file_response(self, full_path: Any, stat_result: Any, scope: Scope, status_code: int = 200) -> Response:
         response = super().file_response(full_path, stat_result, scope, status_code)
-        immutable = scope['path'].startswith('/assets/')
-        response.headers['Cache-Control'] = 'public, max-age=31536000, immutable' if immutable else 'no-cache'
+        immutable = scope["path"].startswith("/assets/")
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if immutable else "no-cache"
         return response
 
 
@@ -73,9 +73,9 @@ class UiApp:
         self._files: dict[Path, UiStaticFiles] = {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        ui_dir = Path(scope['app'].state.ui_dir)
-        if not (ui_dir / 'index.html').is_file():
-            response = PlainTextResponse(f'UI not built: {ui_dir} (run `pnpm --dir ui build`)', status_code=404)
+        ui_dir = Path(scope["app"].state.ui_dir)
+        if not (ui_dir / "index.html").is_file():
+            response = PlainTextResponse(f"UI not built: {ui_dir} (run `pnpm --dir ui build`)", status_code=404)
             await response(scope, receive, send)
             return
         if ui_dir not in self._files:
@@ -85,22 +85,24 @@ class UiApp:
 
 # Last: a mount at / catches every path not matched before (/api, /docs, /openapi.json).
 # Hash routes (/#/dokumente/12) need no index.html fallback for deep links.
-app.mount('/', UiApp(), name='ui')
+app.mount("/", UiApp(), name="ui")
 
 
 # ------------------------------------------------------------------ CLI
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description='Serve the Gaja API and web UI.')
-    parser.add_argument('--db', type=Path, default=dmsdb.DB_FILE, help=f'database (default: {dmsdb.DB_FILE})')
+    parser = argparse.ArgumentParser(description="Serve the Gaja API and web UI.")
+    parser.add_argument("--db", type=Path, default=dmsdb.DB_FILE, help=f"database (default: {dmsdb.DB_FILE})")
     parser.add_argument(
-        '--cache', type=Path, default=storage.CACHE_DIR, help=f'texts / thumbnails (default: {storage.CACHE_DIR})'
+        "--cache", type=Path, default=storage.CACHE_DIR, help=f"texts / thumbnails (default: {storage.CACHE_DIR})"
     )
-    parser.add_argument('--views', type=Path, default=views.VIEWS_FILE, help=f'views file (default: {views.VIEWS_FILE})')
-    parser.add_argument('--ui-dir', type=Path, default=UI_DIR, help=f'built web UI (default: {UI_DIR})')
-    parser.add_argument('--host', default=DEFAULT_HOST, help=f'(default: {DEFAULT_HOST})')
-    parser.add_argument('--port', type=int, default=DEFAULT_PORT, help=f'(default: {DEFAULT_PORT})')
+    parser.add_argument(
+        "--views", type=Path, default=views.VIEWS_FILE, help=f"views file (default: {views.VIEWS_FILE})"
+    )
+    parser.add_argument("--ui-dir", type=Path, default=UI_DIR, help=f"built web UI (default: {UI_DIR})")
+    parser.add_argument("--host", default=DEFAULT_HOST, help=f"(default: {DEFAULT_HOST})")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"(default: {DEFAULT_PORT})")
     args = parser.parse_args()
 
     app.state.dms_db_file = args.db
@@ -110,5 +112,5 @@ def main() -> None:
     uvicorn.run(app, host=args.host, port=args.port)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -2,9 +2,9 @@ from typing import Any, Literal
 
 import pydantic
 
-DocumentStatus = Literal['pending', 'ok', 'error']  # the import result (text extraction, thumbnail)
-ReviewStatus = Literal['new', 'checked', 'done']  # set by the user: new, checked (metadata reviewed), done (filed)
-TextMethod = Literal['pdfplumber', 'pypdf', 'ocr', 'tika']
+DocumentStatus = Literal["pending", "ok", "error"]  # the import result (text extraction, thumbnail)
+ReviewStatus = Literal["new", "checked", "done"]  # set by the user: new, checked (metadata reviewed), done (filed)
+TextMethod = Literal["pdfplumber", "pypdf", "ocr", "tika"]
 
 
 class Document(pydantic.BaseModel):
@@ -16,12 +16,12 @@ class Document(pydantic.BaseModel):
     mtime: str | None = None  # file modification time, ISO-8601 UTC
     content_hash: str | None = None  # sha256 of the file content (hex)
     page_count: int | None = None
-    status: DocumentStatus = 'pending'
+    status: DocumentStatus = "pending"
     error: str | None = None  # errors of the last indexing run
     type: str | None = None  # key of the DocumentType, whose schema describes the metadata properties
     tags: list[str] = pydantic.Field(default_factory=list)
     metadata: dict[str, Any] | None = None  # the edited fields (title, date, notes) and the type's properties
-    review: ReviewStatus = 'new'  # set by the user; the ingest never changes it
+    review: ReviewStatus = "new"  # set by the user; the ingest never changes it
     created_at: str | None = None  # set by the db
     updated_at: str | None = None  # set by the db
 

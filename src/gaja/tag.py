@@ -67,13 +67,13 @@ from tqdm.contrib.logging import logging_redirect_tqdm
 from gaja import dmsdb
 from gaja.documents import Document, DocumentType, ReviewStatus
 
-RULES_FILE = Path(os.environ.get('GAJA_DMS_RULES', './data/gaja/tag-rules.json'))
-OLLAMA_URL = os.environ.get('GAJA_DMS_OLLAMA_URL', 'http://localhost:11434')
-LLM_MODEL = os.environ.get('GAJA_DMS_LLM_MODEL', 'gemma4:latest')
+RULES_FILE = Path(os.environ.get("GAJA_DMS_RULES", "./data/gaja/tag-rules.json"))
+OLLAMA_URL = os.environ.get("GAJA_DMS_OLLAMA_URL", "http://localhost:11434")
+LLM_MODEL = os.environ.get("GAJA_DMS_LLM_MODEL", "gemma4:latest")
 # who the archive belongs to (names, company), for the LLM to tell received from issued documents
-OWNER = os.environ.get('GAJA_DMS_OWNER', '')
+OWNER = os.environ.get("GAJA_DMS_OWNER", "")
 # every LLM request and response, one JSON object per line (appended)
-LLM_LOG = Path(os.environ.get('GAJA_DMS_LLM_LOG', './data/gaja/llm-log.jsonl'))
+LLM_LOG = Path(os.environ.get("GAJA_DMS_LLM_LOG", "./data/gaja/llm-log.jsonl"))
 
 logger = logging.getLogger(__name__)
 
@@ -95,36 +95,36 @@ class TagContext:
     tag_sources: dict[str, str] = field(default_factory=dict)
     steps: dict[str, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
-    position: str = ''
+    position: str = ""
 
     @classmethod
-    def of(cls, doc: Document, position: str = '') -> TagContext:
+    def of(cls, doc: Document, position: str = "") -> TagContext:
         return cls(doc, doc.type, dict(doc.metadata or {}), list(doc.tags), position=position)
 
     def set_type(self, type: str, source: str) -> None:
         """Set the type if there is none."""
         if self.type is None:
             self.type = type
-            self.sources['type'] = source
-            self.log.append(f'type={type} ({source})')
+            self.sources["type"] = source
+            self.log.append(f"type={type} ({source})")
 
     def set_value(self, key: str, value: Any, source: str) -> None:
         """Set a metadata value if it isn't filled."""
-        if self.metadata.get(key) in (None, '', []):
+        if self.metadata.get(key) in (None, "", []):
             self.metadata[key] = value
             self.sources[key] = source
-            self.log.append(f'{key}={value!r} ({source})')
+            self.log.append(f"{key}={value!r} ({source})")
 
     def add_tags(self, tags: Sequence[str], source: str) -> None:
         added = [t for t in dmsdb.normalize_tags(list(tags)) if t not in self.tags]
         if added:
             self.tags += added
             self.tag_sources.update(dict.fromkeys(added, source))
-            self.log.append(f'+{", ".join(added)} ({source})')
+            self.log.append(f"+{', '.join(added)} ({source})")
 
     def note(self, source: str, message: str) -> None:
         """Something a handler didn't set (e.g. a dropped value): logged and kept in the tagging record."""
-        line = f'[{source}] {message}'
+        line = f"[{source}] {message}"
         self.notes.append(line)
         self.log.append(line)
 
@@ -133,14 +133,14 @@ class TagContext:
         doc = self.document
         changes: dict[str, Any] = {}
         if self.type != doc.type:
-            changes['type'] = self.type
+            changes["type"] = self.type
         stored = doc.metadata or {}
         metadata = {k: v for k, v in self.metadata.items() if stored.get(k) != v}
         if metadata:
-            changes['metadata'] = metadata
+            changes["metadata"] = metadata
         added = [t for t in self.tags if t not in doc.tags]
         if added:
-            changes['add_tags'] = added
+            changes["add_tags"] = added
         return changes
 
 
@@ -167,7 +167,7 @@ class Pipeline:
 
         return step(0)(ctx)
 
-    def enhance(self, doc: Document, position: str = '') -> TagContext:
+    def enhance(self, doc: Document, position: str = "") -> TagContext:
         return self(TagContext.of(doc, position))
 
 
@@ -175,7 +175,7 @@ class Pipeline:
 
 
 class Rule(pydantic.BaseModel):
-    model_config = pydantic.ConfigDict(extra='forbid')
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     name: str
     path: str | list[str] | None = None  # glob pattern(s) on documents.path
@@ -184,10 +184,10 @@ class Rule(pydantic.BaseModel):
     metadata: dict[str, Any] = pydantic.Field(default_factory=dict)
     tags: list[str] = pydantic.Field(default_factory=list)
 
-    @pydantic.model_validator(mode='after')
+    @pydantic.model_validator(mode="after")
     def _has_pattern(self) -> Rule:
         if self.path is None and self.dir is None:
-            raise ValueError('a rule needs a path or dir pattern')
+            raise ValueError("a rule needs a path or dir pattern")
         return self
 
     def matches(self, doc: Document) -> bool:
@@ -204,7 +204,7 @@ def _glob(value: str, patterns: str | list[str]) -> bool:
 
 
 class Rules(pydantic.BaseModel):
-    model_config = pydantic.ConfigDict(extra='forbid')
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     rules: list[Rule]
 
@@ -217,7 +217,7 @@ def load_rules(path: Path = RULES_FILE) -> list[Rule]:
 def check_rules(conn: sqlite3.Connection, rules: Sequence[Rule]) -> None:
     """Every rule's type exists; raises :class:`dmsdb.Invalid` with the message by rule name."""
     known = {t.key for t in dmsdb.list_types(conn)}
-    errors = {r.name: f'unknown document type: {r.type}' for r in rules if r.type and r.type not in known}
+    errors = {r.name: f"unknown document type: {r.type}" for r in rules if r.type and r.type not in known}
     if errors:
         raise dmsdb.Invalid(errors)
 
@@ -231,7 +231,7 @@ class RuleHandler:
     def __call__(self, ctx: TagContext, next: Next) -> TagContext:
         for rule in self.rules:
             if rule.matches(ctx.document):
-                source = f'rule {rule.name}'
+                source = f"rule {rule.name}"
                 if rule.type:
                     ctx.set_type(rule.type, source)
                 for key, value in rule.metadata.items():
@@ -258,44 +258,44 @@ class OllamaClient:
     def __init__(
         self, url: str = OLLAMA_URL, model: str = LLM_MODEL, *, timeout: float = 300, log_file: Path | None = None
     ) -> None:
-        self.url = url.rstrip('/')
+        self.url = url.rstrip("/")
         self.model = model
         self.timeout = timeout
         self.log_file = log_file
 
     def __call__(self, system: str, prompt: str, schema: dict[str, Any]) -> Any:
         body: dict[str, Any] = {
-            'model': self.model,
-            'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}],
-            'format': schema,
-            'stream': False,
-            'think': False,  # no reasoning phase: much faster, and extraction doesn't need it
-            'options': {'temperature': 0},
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+            "format": schema,
+            "stream": False,
+            "think": False,  # no reasoning phase: much faster, and extraction doesn't need it
+            "options": {"temperature": 0},
         }
-        entry: dict[str, Any] = {'at': dmsdb.now(), 'url': f'{self.url}/api/chat', 'request': body}
+        entry: dict[str, Any] = {"at": dmsdb.now(), "url": f"{self.url}/api/chat", "request": body}
         start = time.monotonic()
         try:
-            res = requests.post(f'{self.url}/api/chat', json=body, timeout=self.timeout)
-            entry['response'] = _json_or_text(res)
+            res = requests.post(f"{self.url}/api/chat", json=body, timeout=self.timeout)
+            entry["response"] = _json_or_text(res)
             res.raise_for_status()
             # a malformed answer is the document's problem (ValueError), not the run's
-            return json.loads(res.json()['message']['content'])
+            return json.loads(res.json()["message"]["content"])
         except requests.RequestException as exc:
-            entry['error'] = str(exc)
-            raise LlmError(f'ollama {self.url} ({self.model}): {exc}') from exc
+            entry["error"] = str(exc)
+            raise LlmError(f"ollama {self.url} ({self.model}): {exc}") from exc
         except (ValueError, KeyError, TypeError) as exc:
-            entry['error'] = str(exc)
+            entry["error"] = str(exc)
             raise
         finally:
-            entry['seconds'] = round(time.monotonic() - start, 3)
+            entry["seconds"] = round(time.monotonic() - start, 3)
             self._log(entry)
 
     def _log(self, entry: dict[str, Any]) -> None:
         if not self.log_file:
             return
         self.log_file.parent.mkdir(parents=True, exist_ok=True)
-        with self.log_file.open('a', encoding='utf-8') as f:
-            f.write(json.dumps(entry, ensure_ascii=False) + '\n')
+        with self.log_file.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
 def _json_or_text(res: requests.Response) -> Any:
@@ -306,11 +306,11 @@ def _json_or_text(res: requests.Response) -> Any:
 
 
 # JSON schema formats a structured output understands; others (the UI's 'textarea') are left out
-LLM_FORMATS = {'date', 'date-time', 'time'}
+LLM_FORMATS = {"date", "date-time", "time"}
 
 # a schema property's hint for the LLM only (the UI shows 'description' as placeholder), e.g.
 # "paid_on": {"type": "string", "title": "Bezahlt am", "x-llm-hint": "never on the invoice: always null"}
-LLM_HINT = 'x-llm-hint'
+LLM_HINT = "x-llm-hint"
 
 
 class _LlmStep:
@@ -322,7 +322,7 @@ class _LlmStep:
         conn: sqlite3.Connection,
         complete: Complete,
         *,
-        name: str = 'llm',
+        name: str = "llm",
         max_chars: int = 12000,
         owner: str = OWNER,
     ):
@@ -341,20 +341,20 @@ class _LlmStep:
     def _text(self, doc: Document) -> str:
         assert doc.id is not None
         texts = [t.strip() for t in dmsdb.get_texts(self.conn, doc.id).values()]
-        return max(texts, key=len, default='')[: self.max_chars]
+        return max(texts, key=len, default="")[: self.max_chars]
 
     def _ask(self, ctx: TagContext, step: str, system: str, text: str, schema: dict[str, Any]) -> dict[str, Any] | None:
         """The answer object, or None (noted) if the model's answer isn't one; records the ``step`` as run."""
-        prompt = f'File: {ctx.document.path}\n\nText of the document:\n{text}'
+        prompt = f"File: {ctx.document.path}\n\nText of the document:\n{text}"
         ctx.steps[step] = self.source
-        logger.info('[%s] %s %s: %s', ctx.position or '-', self.source, step, ctx.document.path)
+        logger.info("[%s] %s %s: %s", ctx.position or "-", self.source, step, ctx.document.path)
         try:
             answer = self.complete(system, prompt, schema)
         except (ValueError, KeyError, TypeError) as exc:
-            ctx.note(self.source, f'no answer: {exc}')
+            ctx.note(self.source, f"no answer: {exc}")
             return None
         if not isinstance(answer, dict):
-            ctx.note(self.source, 'no answer: not an object')
+            ctx.note(self.source, "no answer: not an object")
             return None
         return answer
 
@@ -370,7 +370,7 @@ class LlmClassifyHandler(_LlmStep):
         conn: sqlite3.Connection,
         complete: Complete,
         *,
-        name: str = 'llm',
+        name: str = "llm",
         max_chars: int = 4000,
         owner: str = OWNER,
     ):
@@ -387,44 +387,44 @@ class LlmClassifyHandler(_LlmStep):
             return next(ctx)
         keys = [t.key for t in self._all]
         schema = {
-            'type': 'object',
-            'properties': {
-                'type': {'type': ['string', 'null'], 'enum': [*keys, None]},
-                'confidence': {'type': 'string', 'enum': ['high', 'low']},
+            "type": "object",
+            "properties": {
+                "type": {"type": ["string", "null"], "enum": [*keys, None]},
+                "confidence": {"type": "string", "enum": ["high", "low"]},
             },
-            'required': ['type', 'confidence'],
+            "required": ["type", "confidence"],
         }
-        answer = self._ask(ctx, 'classify', self._system(self._all, self.owner), text, schema) or {}
-        key, confidence = answer.get('type'), answer.get('confidence')
+        answer = self._ask(ctx, "classify", self._system(self._all, self.owner), text, schema) or {}
+        key, confidence = answer.get("type"), answer.get("confidence")
         if key is None:
             pass
         elif key not in keys:
-            ctx.note(self.source, f'dropped type={key!r}: unknown document type')
-        elif confidence != 'high':
-            ctx.note(self.source, f'dropped type={key!r}: confidence {confidence}')
+            ctx.note(self.source, f"dropped type={key!r}: unknown document type")
+        elif confidence != "high":
+            ctx.note(self.source, f"dropped type={key!r}: confidence {confidence}")
         else:
             ctx.set_type(key, self.source)
         return next(ctx)
 
     @staticmethod
-    def _system(types: list[DocumentType], owner: str = '') -> str:
-        listed = '\n'.join(f'- {t.key}: {t.name}' + (f' ({t.description})' if t.description else '') for t in types)
+    def _system(types: list[DocumentType], owner: str = "") -> str:
+        listed = "\n".join(f"- {t.key}: {t.name}" + (f" ({t.description})" if t.description else "") for t in types)
         if owner:
             about = (
-                f'The archive belongs to: {owner}. A document issued by the owner (the owner as sender or invoice '
-                'issuer) is an outgoing one; a document addressed to the owner or issued by someone else was received.'
+                f"The archive belongs to: {owner}. A document issued by the owner (the owner as sender or invoice "
+                "issuer) is an outgoing one; a document addressed to the owner or issued by someone else was received."
             )
         else:
             about = (
-                'The documents are from a private archive: the owner received most of them (an invoice is usually a '
-                'received one); a document the owner issued shows the owner as sender.'
+                "The documents are from a private archive: the owner received most of them (an invoice is usually a "
+                "received one); a document the owner issued shows the owner as sender."
             )
         return (
-            'You classify a document by its text and file name. The document types (key: name, description; '
-            f'German):\n{listed}\n{about}\n'
+            "You classify a document by its text and file name. The document types (key: name, description; "
+            f"German):\n{listed}\n{about}\n"
             'Answer with a JSON object {"type": <key>, "confidence": "high" | "low"}: the key of the type that fits '
             'the document; null if it is none of these types (e.g. notes, a list). "high" only if the text clearly '
-            'shows the type.'
+            "shows the type."
         )
 
 
@@ -434,22 +434,22 @@ class LlmHandler(_LlmStep):
 
     def __call__(self, ctx: TagContext, next: Next) -> TagContext:
         doc_type = self._type(ctx.type) if ctx.type else None
-        properties = ((doc_type.metadata_schema or {}).get('properties') or {}) if doc_type else {}
-        missing = {k: p for k, p in properties.items() if ctx.metadata.get(k) in (None, '', [])}
+        properties = ((doc_type.metadata_schema or {}).get("properties") or {}) if doc_type else {}
+        missing = {k: p for k, p in properties.items() if ctx.metadata.get(k) in (None, "", [])}
         text = self._text(ctx.document)
         if not (doc_type and missing and text):
             return next(ctx)
         schema = self._schema(properties)  # all of them: asked for one alone, the model makes it up
-        answer = self._ask(ctx, 'metadata', self._system(doc_type, schema, self.owner), text, schema)
+        answer = self._ask(ctx, "metadata", self._system(doc_type, schema, self.owner), text, schema)
         if answer is None:
             return next(ctx)
         for key, value in answer.items():
-            if key not in missing or value in (None, '', [], 'null'):  # the model writes "null" as text, too
+            if key not in missing or value in (None, "", [], "null"):  # the model writes "null" as text, too
                 continue
             try:
                 dmsdb.validate_metadata(doc_type, {key: value}, required=False)
             except dmsdb.Invalid as exc:
-                ctx.note(self.source, f'dropped {key}={value!r}: {exc.errors.get(key, exc)}')
+                ctx.note(self.source, f"dropped {key}={value!r}: {exc.errors.get(key, exc)}")
                 continue
             ctx.set_value(key, value, self.source)
         return next(ctx)
@@ -461,35 +461,35 @@ class LlmHandler(_LlmStep):
         props = {}
         for key, prop in properties.items():
             hint = prop.get(LLM_HINT)
-            prop = {k: v for k, v in prop.items() if not k.startswith('x-')}
+            prop = {k: v for k, v in prop.items() if not k.startswith("x-")}
             if hint:
-                prop['description'] = f'{prop["description"]}; {hint}' if prop.get('description') else hint
-            if prop.get('format') not in LLM_FORMATS:
-                prop.pop('format', None)
-            if 'type' in prop:
-                prop['type'] = [prop['type'], 'null']
-            if 'enum' in prop:
-                prop['enum'] = [*prop['enum'], None]
+                prop["description"] = f"{prop['description']}; {hint}" if prop.get("description") else hint
+            if prop.get("format") not in LLM_FORMATS:
+                prop.pop("format", None)
+            if "type" in prop:
+                prop["type"] = [prop["type"], "null"]
+            if "enum" in prop:
+                prop["enum"] = [*prop["enum"], None]
             props[key] = prop
-        return {'type': 'object', 'properties': props, 'required': list(props)}
+        return {"type": "object", "properties": props, "required": list(props)}
 
     @staticmethod
-    def _system(doc_type: DocumentType, schema: dict[str, Any], owner: str = '') -> str:
+    def _system(doc_type: DocumentType, schema: dict[str, Any], owner: str = "") -> str:
         # the format only constrains the output: the model sees the schema (the titles) only in the prompt
-        about = f' ({doc_type.description})' if doc_type.description else ''
+        about = f" ({doc_type.description})" if doc_type.description else ""
         whose = (
-            f'The document is from the archive of: {owner}. Tell the owner from the other party: a property '
-            'naming the other party (e.g. the vendor of a received invoice, the customer of an issued one) is never '
-            'the owner.\n'
+            f"The document is from the archive of: {owner}. Tell the owner from the other party: a property "
+            "naming the other party (e.g. the vendor of a received invoice, the customer of an issued one) is never "
+            "the owner.\n"
             if owner
-            else ''
+            else ""
         )
         return (
             f'You extract metadata from a document of the type "{doc_type.name}"{about}. '
-            'Answer with a JSON object of this schema; the property titles (German) say what each value is:\n'
-            f'{json.dumps(schema, ensure_ascii=False)}\n{whose}'
-            'Fill every property the document states; null if the document does not state it (never guess). '
-            'Dates as YYYY-MM-DD, amounts as numbers without currency symbol, percentages as numbers (19 for 19%).'
+            "Answer with a JSON object of this schema; the property titles (German) say what each value is:\n"
+            f"{json.dumps(schema, ensure_ascii=False)}\n{whose}"
+            "Fill every property the document states; null if the document does not state it (never guess). "
+            "Dates as YYYY-MM-DD, amounts as numbers without currency symbol, percentages as numbers (19 for 19%)."
         )
 
 
@@ -505,19 +505,19 @@ def tagging_record(ctx: TagContext) -> dict[str, Any] | None:
     when it last changed."""
     old = (ctx.document.metadata or {}).get(TAGGING) or {}
     fields = {
-        k: {'by': source, 'value': ctx.type if k == 'type' else ctx.metadata.get(k)}
+        k: {"by": source, "value": ctx.type if k == "type" else ctx.metadata.get(k)}
         for k, source in ctx.sources.items()
     }
     record = {
-        'fields': {**old.get('fields', {}), **fields},
-        'tags': {**old.get('tags', {}), **ctx.tag_sources},
-        'steps': {**old.get('steps', {}), **ctx.steps},
-        'notes': ctx.notes,
+        "fields": {**old.get("fields", {}), **fields},
+        "tags": {**old.get("tags", {}), **ctx.tag_sources},
+        "steps": {**old.get("steps", {}), **ctx.steps},
+        "notes": ctx.notes,
     }
     record = {k: v for k, v in record.items() if v}
-    if record == {k: v for k, v in old.items() if k != 'at'}:
+    if record == {k: v for k, v in old.items() if k != "at"}:
         return None
-    return {'at': dmsdb.now(), **record} if record else None
+    return {"at": dmsdb.now(), **record} if record else None
 
 
 @dataclass
@@ -531,7 +531,7 @@ def tag_documents(
     conn: sqlite3.Connection,
     pipeline: Pipeline,
     *,
-    review: ReviewStatus | None = 'new',
+    review: ReviewStatus | None = "new",
     dry_run: bool = False,
     progress: bool = False,
 ) -> list[TagResult]:
@@ -540,8 +540,8 @@ def tag_documents(
     changes, an error or a note of a handler (in ``context.log``, e.g. the LLM's dropped values)."""
     results: list[TagResult] = []
     docs = dmsdb.list_documents(conn, review=review, limit=None)
-    for i, doc in enumerate(tqdm(docs, unit='doc', disable=not progress), 1):
-        ctx = pipeline.enhance(doc, f'{i}/{len(docs)}')
+    for i, doc in enumerate(tqdm(docs, unit="doc", disable=not progress), 1):
+        ctx = pipeline.enhance(doc, f"{i}/{len(docs)}")
         record = tagging_record(ctx)
         if record:
             ctx.metadata[TAGGING] = record
@@ -554,14 +554,14 @@ def tag_documents(
             if changes and dry_run:
                 # the same check as the update, without writing
                 doc_type = dmsdb.find_type(conn, ctx.type) if ctx.type else None
-                dmsdb.validate_metadata(doc_type, changes.get('metadata', {}), required=False)
+                dmsdb.validate_metadata(doc_type, changes.get("metadata", {}), required=False)
             elif changes:
                 dmsdb.update_documents(
                     conn,
                     [doc.id],
-                    changes.get('metadata'),
+                    changes.get("metadata"),
                     type=ctx.type,
-                    add_tags=changes.get('add_tags', ()),
+                    add_tags=changes.get("add_tags", ()),
                 )
         except dmsdb.Invalid as exc:
             result.error = str(exc)
@@ -570,43 +570,43 @@ def tag_documents(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description='Fill in the type, tags and metadata of documents by rules (and LLM)')
-    parser.add_argument('--db', type=Path, default=dmsdb.DB_FILE, help=f'database file (default: {dmsdb.DB_FILE})')
-    parser.add_argument('--rules', type=Path, default=RULES_FILE, help=f'rules file (default: {RULES_FILE})')
-    parser.add_argument('--all', action='store_true', help="all documents, not only those of review status 'new'")
-    parser.add_argument('--dry-run', action='store_true', help='show the changes without storing them')
+    parser = argparse.ArgumentParser(description="Fill in the type, tags and metadata of documents by rules (and LLM)")
+    parser.add_argument("--db", type=Path, default=dmsdb.DB_FILE, help=f"database file (default: {dmsdb.DB_FILE})")
+    parser.add_argument("--rules", type=Path, default=RULES_FILE, help=f"rules file (default: {RULES_FILE})")
+    parser.add_argument("--all", action="store_true", help="all documents, not only those of review status 'new'")
+    parser.add_argument("--dry-run", action="store_true", help="show the changes without storing them")
     parser.add_argument(
-        '--llm-classify', action='store_true', help='after the rules, ask the LLM for the type of untyped documents'
+        "--llm-classify", action="store_true", help="after the rules, ask the LLM for the type of untyped documents"
     )
-    parser.add_argument('--llm', action='store_true', help='after the rules, ask the LLM for missing metadata values')
-    parser.add_argument('--llm-model', default=LLM_MODEL, help=f'Ollama model (default: {LLM_MODEL})')
-    parser.add_argument('--llm-url', default=OLLAMA_URL, help=f'Ollama URL (default: {OLLAMA_URL})')
+    parser.add_argument("--llm", action="store_true", help="after the rules, ask the LLM for missing metadata values")
+    parser.add_argument("--llm-model", default=LLM_MODEL, help=f"Ollama model (default: {LLM_MODEL})")
+    parser.add_argument("--llm-url", default=OLLAMA_URL, help=f"Ollama URL (default: {OLLAMA_URL})")
     parser.add_argument(
-        '--llm-log',
+        "--llm-log",
         type=Path,
         default=LLM_LOG,
         help=f"file the LLM requests and responses are appended to, as JSON lines ('': none; default: {LLM_LOG})",
     )
     parser.add_argument(
-        '--owner',
+        "--owner",
         default=OWNER,
-        help='who the archive belongs to (names, company), for the LLM (default: env GAJA_DMS_OWNER)',
+        help="who the archive belongs to (names, company), for the LLM (default: env GAJA_DMS_OWNER)",
     )
     args = parser.parse_args()
     # progress of the LLM steps (the document asked about) on stderr
-    logging.basicConfig(level=logging.INFO, format='%(message)s', stream=sys.stderr)
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     try:
         rules = load_rules(args.rules)
     except (OSError, ValueError) as exc:
-        sys.exit(f'error: {args.rules}: {exc}')
+        sys.exit(f"error: {args.rules}: {exc}")
     try:
         conn = dmsdb.connect(args.db, create=False)
     except dmsdb.DbError as exc:
-        sys.exit(f'error: {exc}')
+        sys.exit(f"error: {exc}")
     handlers: list[Handler] = [RuleHandler(rules)]
-    log_file = args.llm_log if str(args.llm_log) not in ('', '.') else None
+    log_file = args.llm_log if str(args.llm_log) not in ("", ".") else None
     client = OllamaClient(args.llm_url, args.llm_model, log_file=log_file)
-    source = f'llm {args.llm_model}'
+    source = f"llm {args.llm_model}"
     if args.llm_classify:
         handlers.append(LlmClassifyHandler(conn, client, name=source, owner=args.owner))
     if args.llm:
@@ -615,26 +615,26 @@ def main() -> None:
         check_rules(conn, rules)
         with logging_redirect_tqdm():  # the LLM progress lines above the bar
             results = tag_documents(
-                conn, Pipeline(handlers), review=None if args.all else 'new', dry_run=args.dry_run, progress=True
+                conn, Pipeline(handlers), review=None if args.all else "new", dry_run=args.dry_run, progress=True
             )
     except dmsdb.Invalid as exc:
-        sys.exit(f'error: {args.rules}: {exc}')
+        sys.exit(f"error: {args.rules}: {exc}")
     except LlmError as exc:
-        sys.exit(f'error: {exc}')
+        sys.exit(f"error: {exc}")
     finally:
         conn.close()
     for r in results:
         print(r.context.document.path)
         for line in r.context.log:
-            print(f'    {line}')
+            print(f"    {line}")
         if r.error:
-            print(f'    [error] not stored: {r.error}')
+            print(f"    [error] not stored: {r.error}")
     failed = sum(1 for r in results if r.error)
     changed = sum(1 for r in results if r.changes and not r.error)
-    verb = 'would change' if args.dry_run else 'changed'
-    print(f'{verb} {changed} document(s), {failed} error(s)', file=sys.stderr)
+    verb = "would change" if args.dry_run else "changed"
+    print(f"{verb} {changed} document(s), {failed} error(s)", file=sys.stderr)
     sys.exit(1 if failed else 0)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
