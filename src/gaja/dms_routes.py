@@ -16,13 +16,16 @@
     GET  /api/v1/duplicates                    the documents sharing their content: [{"content_hash", "documents"}, …]
     GET  /api/v1/stats                         the last saved data quality stats (gaja.dmsstats; computed if none)
     POST /api/v1/stats                         compute and save them: ?verify_hashes=1 also reads every file
-    GET  /api/v1/search                        full-text + file name search: ?q=&status=&review=&type=&tag=&view=&limit=
+    GET  /api/v1/search                        full-text + file name search: ?q=&status=&review=&dir=&type=&tag=&view=
+                                              &limit=
     GET  /api/v1/ingest                        the status of the ingest started from the UI (gaja.ingest_job)
     POST /api/v1/ingest                        index the configured folders in the background (409 while one runs
                                               or without a configured folder) -> the status (202)
     POST /api/v1/ingest/cancel                 stop the running ingest after the current file -> the status
     GET  /api/v1/meta                          enum values (statuses, review statuses, text methods)
     GET  /api/v1/tags                          the tags in use: [{"tag", "count"}, …]
+    GET  /api/v1/folders                       the folders with documents: [{"dir", "count"}, …] (count without
+                                              subfolders), by path
     GET  /api/v1/views                         the document views (gaja.views, from the views file) with their number
                                               of documents
     GET  /api/v1/types                         the document types (with their number of documents)
@@ -32,10 +35,12 @@
     GET|PUT /api/v1/settings/tag-rules         the tag rules file of gaja-tag: {"file", "rules"}; PUT replaces all rules
                                               (validated; their types must exist)
 
-``q``: every word must occur in the document's path (incl. the file name), case-insensitive (ASCII).
+``q``: every word must occur in the document's path (incl. the file name), case-insensitive (ASCII); a word with ``*``
+(any text) or ``?`` (one character) is a glob pattern that must match the whole file name (``*.csv``).
 ``dir`` matches the directory and its subdirectories.
 
-Search: the documents whose extracted texts contain all words of ``q`` (FTS5, diacritics folded), best first, each
+Search: the documents whose extracted texts contain all words of ``q`` (FTS5, diacritics folded) and whose file name
+matches its glob patterns, best first, each
 with the snippet of its best matching text; after them the documents whose path matches ``q`` (as in the list)
 without a text hit. In the snippets, matched words are enclosed in ``MARK_START`` / ``MARK_END`` (\\x02 / \\x03).
 
@@ -153,7 +158,10 @@ def get_view(
 
 
 ViewParam = Annotated[views.View | None, Depends(get_view)]
-Q = Annotated[str | None, Query(description="search text (all words must occur in the path)")]
+Q = Annotated[
+    str | None,
+    Query(description="search text (all words must occur in the path; words with * or ? must match the file name)"),
+]
 Dir = Annotated[str | None, Query(description="directory (incl. subdirectories)")]
 Limit = Annotated[int | None, Query(ge=0, le=10_000, description="max. number of documents (default: all)")]
 Offset = Annotated[int, Query(ge=0)]
@@ -250,6 +258,11 @@ class DuplicateGroup(BaseModel):
 
 class TagCount(BaseModel):
     tag: str
+    count: int
+
+
+class FolderCount(BaseModel):
+    dir: str
     count: int
 
 
@@ -350,15 +363,16 @@ def cancel_ingest(request: Request) -> ingest_job.IngestStatus:
 @router.get("/search", summary="Search the document texts (full text) and paths, best first")
 def search_documents(
     conn: Conn,
-    q: Annotated[str, Query(description="search words (all must occur)")],
+    q: Annotated[str, Query(description="search words (all must occur; words with * or ? must match the file name)")],
     status: DocumentStatus | None = None,
     review: ReviewStatus | None = None,
+    dir: Dir = None,
     type: Type = None,
     tag: Tag = None,
     view: ViewParam = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
 ) -> SearchPage:
-    filters: dict[str, Any] = {"status": status, "review": review, "type": type, "tag": tag, "view": view}
+    filters: dict[str, Any] = {"status": status, "review": review, "dir": dir, "type": type, "tag": tag, "view": view}
     hits = dmsdb.search(conn, q, **filters, limit=limit, mark=(MARK_START, MARK_END))
     items = [SearchResult(document=h.document, method=h.method, snippet=h.snippet, rank=h.rank) for h in hits]
     found = {h.document.id for h in hits}
@@ -452,6 +466,11 @@ def delete_documents(request: Request, conn: Conn, body: DocumentIds) -> DeleteR
 @router.get("/tags", summary="The tags in use, with their number of documents")
 def list_tags(conn: Conn) -> list[TagCount]:
     return [TagCount(tag=t, count=n) for t, n in dmsdb.list_tags(conn)]
+
+
+@router.get("/folders", summary="The folders with documents, with their number of documents (without subfolders)")
+def list_folders(conn: Conn) -> list[FolderCount]:
+    return [FolderCount(dir=d, count=n) for d, n in dmsdb.list_folders(conn)]
 
 
 class ViewOut(views.View):

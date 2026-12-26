@@ -66,13 +66,7 @@ export function RowActions({
       <Button variant='ghost' size='icon-sm' aria-label={t('settings.moveUp', { name })} disabled={disabled || index === 0} onClick={() => onMove(-1)}>
         <ArrowUpIcon />
       </Button>
-      <Button
-        variant='ghost'
-        size='icon-sm'
-        aria-label={t('settings.moveDown', { name })}
-        disabled={disabled || index === count - 1}
-        onClick={() => onMove(1)}
-      >
+      <Button variant='ghost' size='icon-sm' aria-label={t('settings.moveDown', { name })} disabled={disabled || index === count - 1} onClick={() => onMove(1)}>
         <ArrowDownIcon />
       </Button>
       <Button variant='ghost' size='icon-sm' aria-label={t('settings.deleteName', { name })} disabled={disabled} onClick={onDelete}>

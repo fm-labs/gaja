@@ -3,14 +3,14 @@ import React from 'react'
 // Separate from app-router.tsx, which imports the pages that use these hooks: hot reloading would recreate the context
 
 export type Route = {
-  path: string;
-  element: React.ReactNode;
+  path: string
+  element: React.ReactNode
 }
 
 export type RouteMatch = {
-  location: string;
-  route: Route | null;
-  params?: Record<string, string>;
+  location: string
+  route: Route | null
+  params?: Record<string, string>
 }
 
 export const RouteContext = React.createContext<RouteMatch | null>(null)

@@ -14,7 +14,9 @@ export function ForbiddenError() {
           <Button variant='outline' onClick={() => history.go(-1)}>
             Go Back
           </Button>
-          <Button><a href={"/"}>Start over</a></Button>
+          <Button>
+            <a href={'/'}>Start over</a>
+          </Button>
         </div>
       </div>
     </div>

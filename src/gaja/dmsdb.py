@@ -323,6 +323,32 @@ def _like_escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+GLOB_CHARS = "*?"
+
+
+def split_query(q: str | None) -> tuple[list[str], list[str]]:
+    """The words of a search text, and its glob patterns: the words with ``*`` (any text) or ``?`` (one character)."""
+    words: list[str] = []
+    globs: list[str] = []
+    for w in (q or "").split():
+        (globs if any(c in w for c in GLOB_CHARS) else words).append(w)
+    return words, globs
+
+
+def _glob_like(pattern: str) -> str:
+    """A glob pattern as a LIKE pattern (``ESCAPE '\\'``)."""
+    return _like_escape(pattern).replace("*", "%").replace("?", "_")
+
+
+def _query_filter(q: str | None, table: str = "") -> tuple[list[str], list[Any]]:
+    """Conditions for a search text: every word must occur in the path (which contains the file name), every glob
+    pattern must match the whole file name; both ignore ASCII case (LIKE)."""
+    prefix = f"{table}." if table else ""
+    words, globs = split_query(q)
+    where = [f"{prefix}path LIKE ? ESCAPE '\\'" for _ in words] + [f"{prefix}name LIKE ? ESCAPE '\\'" for _ in globs]
+    return where, [f"%{_like_escape(w)}%" for w in words] + [_glob_like(g) for g in globs]
+
+
 def _list_filter(
     dir: str | None,
     status: DocumentStatus | None,
@@ -356,9 +382,9 @@ def _list_filter(
     if view is not None:
         where.append(views.sql_match())
         params.append(view.model_dump_json())
-    for word in (q or "").split():
-        where.append("path LIKE ? ESCAPE '\\'")  # path contains the name; LIKE ignores ASCII case
-        params.append(f"%{_like_escape(word)}%")
+    q_where, q_params = _query_filter(q)
+    where += q_where
+    params += q_params
     return (" WHERE " + " AND ".join(where) if where else ""), params
 
 
@@ -549,6 +575,12 @@ def list_tags(conn: sqlite3.Connection) -> list[tuple[str, int]]:
     return [(r["tag"], r["n"]) for r in rows]
 
 
+def list_folders(conn: sqlite3.Connection) -> list[tuple[str, int]]:
+    """The folders that hold documents, with their number of documents (without subfolders), by path."""
+    rows = conn.execute("SELECT dir, count(*) AS n FROM documents GROUP BY dir ORDER BY dir")
+    return [(r["dir"], r["n"]) for r in rows]
+
+
 def delete_document(conn: sqlite3.Connection, document_id: int) -> None:
     """Remove the document and its texts (e.g. when the file is gone)."""
     with conn:
@@ -689,8 +721,9 @@ def get_texts(conn: sqlite3.Connection, document_id: int) -> dict[str, str]:
 
 
 def _fts_query(query: str) -> str:
-    """User input as an FTS5 query: every word must occur (quoted, so no FTS syntax errors)."""
-    words = query.split()
+    """User input as an FTS5 query: every word must occur (quoted, so no FTS syntax errors); glob patterns are left
+    out (they filter by the file name)."""
+    words, _ = split_query(query)
     return " ".join('"' + w.replace('"', '""') + '"' for w in words)
 
 
@@ -698,6 +731,7 @@ def search(
     conn: sqlite3.Connection,
     query: str,
     *,
+    dir: str | None = None,
     status: DocumentStatus | None = None,
     type: str | None = None,
     tag: str | None = None,
@@ -707,14 +741,20 @@ def search(
     mark: tuple[str, str] = ("[", "]"),
 ) -> list[SearchHit]:
     """Full-text search over the extracted texts; one hit (the best matching text) per document, best first.
+    ``dir``: only documents in this folder and its subfolders.
     ``status`` / ``type`` / ``tag`` / ``review``: only documents with that status, of that type, with that tag, with
-    that review status, ``view``: only the documents in the view (``gaja.views``).
+    that review status, ``view``: only the documents in the view (``gaja.views``). The glob patterns in ``query``
+    (``*``, ``?``) must match the file name.
     ``mark``: what the snippet puts around the matched words."""
     fts = _fts_query(query)
     if not fts:
         return []
     filters: list[str] = []
     params: list[Any] = []
+    if dir is not None:
+        dir = dir.rstrip("/")
+        filters.append("AND (d.dir = ? OR d.dir LIKE ? ESCAPE '\\')")
+        params += [dir, f"{_like_escape(dir)}/%"]
     if status is not None:
         filters.append("AND d.status = ?")
         params.append(status)
@@ -732,6 +772,10 @@ def search(
     if view is not None:
         filters.append("AND " + views.sql_match("d"))
         params.append(view.model_dump_json())
+    _, globs = split_query(query)
+    q_where, q_params = _query_filter(" ".join(globs), "d")
+    filters += [f"AND {w}" for w in q_where]
+    params += q_params
     doc_filter = " ".join(filters)
     rows = conn.execute(
         f"""

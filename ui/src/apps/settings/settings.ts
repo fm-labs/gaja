@@ -32,8 +32,7 @@ export const listOf = <T>(v: T | T[] | null | undefined): T[] => (v === null || 
 export const patternsOut = (list: string[] | null | undefined) => (!list?.length ? null : list.length === 1 ? list[0] : list)
 
 /** The list with the item at `index` replaced (null: appended) */
-export const replaced = <T>(list: T[], index: number | null, item: T) =>
-  index === null ? [...list, item] : list.map((x, i) => (i === index ? item : x))
+export const replaced = <T>(list: T[], index: number | null, item: T) => (index === null ? [...list, item] : list.map((x, i) => (i === index ? item : x)))
 
 /** The list without the item at `index` */
 export const without = <T>(list: T[], index: number) => list.filter((_, i) => i !== index)

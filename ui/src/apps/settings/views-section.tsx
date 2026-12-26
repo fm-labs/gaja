@@ -15,17 +15,7 @@ import { api, ApiError, errorMessage, invalidate, useApi } from '@/lib/api'
 import { fmtNumber } from '@/lib/format'
 import type { FieldSpec } from '@/lib/form'
 import { LoadError, RowActions, SettingsSection } from './settings-parts'
-import {
-  itemErrors,
-  moved,
-  parseJson,
-  replaced,
-  type ViewConfig,
-  viewRuleParts,
-  VIEWS_PATH,
-  type ViewsSettings,
-  without,
-} from './settings'
+import { itemErrors, moved, parseJson, replaced, type ViewConfig, viewRuleParts, VIEWS_PATH, type ViewsSettings, without } from './settings'
 
 type Row = ViewConfig & { index: number }
 
@@ -41,17 +31,7 @@ const EXAMPLE_RULES = JSON.stringify([{ path: '*hetzner*', type: 'invoice' }], n
 const formRecord = (v: ViewConfig) => ({ ...v, rules: JSON.stringify(v.rules, null, 2) })
 
 /** Create (index null) or edit the view at `index` */
-function ViewDialog({
-  open,
-  onOpenChange,
-  views,
-  index,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  views: ViewConfig[]
-  index: number | null
-}) {
+function ViewDialog({ open, onOpenChange, views, index }: { open: boolean; onOpenChange: (open: boolean) => void; views: ViewConfig[]; index: number | null }) {
   const spec = React.useMemo(() => fields(), [])
   const record = index === null ? null : formRecord(views[index])
   return (

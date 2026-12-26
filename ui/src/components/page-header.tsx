@@ -1,15 +1,7 @@
 import type React from 'react'
 
 /** Title of a page, with an optional description and its (one) primary action on the right */
-export function PageHeader({
-  title,
-  description,
-  actions,
-}: {
-  title: React.ReactNode
-  description?: React.ReactNode
-  actions?: React.ReactNode
-}) {
+export function PageHeader({ title, description, actions }: { title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className='flex flex-wrap items-end justify-between gap-4'>
       <div className='space-y-1'>

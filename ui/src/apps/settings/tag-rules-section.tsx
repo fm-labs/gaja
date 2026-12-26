@@ -14,19 +14,7 @@ import { t, tx } from '@/i18n'
 import { api, ApiError, errorMessage, invalidate, useApi } from '@/lib/api'
 import type { FieldSpec } from '@/lib/form'
 import { LoadError, RowActions, SettingsSection } from './settings-parts'
-import {
-  itemErrors,
-  listOf,
-  moved,
-  parseJson,
-  patternsOut,
-  replaced,
-  RULES_PATH,
-  type RulesSettings,
-  type TagRule,
-  valueText,
-  without,
-} from './settings'
+import { itemErrors, listOf, moved, parseJson, patternsOut, replaced, RULES_PATH, type RulesSettings, type TagRule, valueText, without } from './settings'
 
 type Row = TagRule & { index: number }
 

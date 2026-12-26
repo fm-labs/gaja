@@ -1,7 +1,7 @@
 import React from 'react'
 import { mayNavigate } from '@/features/routing/navigation-guard.ts'
-import {type Route, RouteContext, type RouteMatch } from '@/features/routing/route-context.ts'
-import {NotFoundError} from "@/features/errors/not-found-error.tsx";
+import { type Route, RouteContext, type RouteMatch } from '@/features/routing/route-context.ts'
+import { NotFoundError } from '@/features/errors/not-found-error.tsx'
 import { AppLayout } from '@/components/app-layout'
 import { DocumentsPage } from '@/apps/dms/documents-page'
 import { DocumentPage } from '@/apps/dms/document-page'
@@ -9,14 +9,10 @@ import { DataQualityPage } from '@/apps/dms/data-quality-page'
 import { DuplicatesPage } from '@/apps/dms/duplicates-page'
 import { SettingsPage } from '@/apps/settings/settings-page'
 
-
 /** A page inside the app chrome (sidebar, header) */
 const shell = (page: React.ReactNode) => <AppLayout>{page}</AppLayout>
 
-
-
 const AppRouter = () => {
-
   //const queryParams = new URLSearchParams(window.location.search);
   //const routeQueryPath = queryParams.get('route');
   const [routePath, setRoutePath] = React.useState<string>(window.location.hash.replace('#', '') || '/')
@@ -71,7 +67,7 @@ const AppRouter = () => {
 
   const pathToRegex = (path: string) => {
     // split path, replace dynamic segments with regex groups, and join back
-    const segments = path.split('/').map(segment => {
+    const segments = path.split('/').map((segment) => {
       if (segment.startsWith(':')) {
         return '([^/]+)' // capture group for dynamic segment
       }
@@ -90,7 +86,7 @@ const AppRouter = () => {
       const matchResult = regex.exec(routePathToMatch)
       if (matchResult) {
         const paramValues = matchResult.slice(1) // first element is the full match
-        const paramNames = (route.path.match(/:([^/]+)/g) || []).map(name => name.substring(1)) // extract param names
+        const paramNames = (route.path.match(/:([^/]+)/g) || []).map((name) => name.substring(1)) // extract param names
         const params: Record<string, string> = {}
         paramNames.forEach((name, index) => {
           params[name] = paramValues[index]
@@ -128,12 +124,10 @@ const AppRouter = () => {
   // }, [routePath, match])
 
   if (!currentView) {
-    return <div className="text-center text-red-500">View not found: {routePath}</div>
+    return <div className='text-center text-red-500'>View not found: {routePath}</div>
   }
 
-  return <RouteContext.Provider value={match}>
-    {currentView.element}
-  </RouteContext.Provider>
+  return <RouteContext.Provider value={match}>{currentView.element}</RouteContext.Provider>
 }
 
 export default AppRouter

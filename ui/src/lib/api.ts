@@ -87,8 +87,7 @@ export async function apiBuffer(path: string, init?: Init) {
 }
 
 /** Message for a toast / inline error */
-export const errorMessage = (err: unknown) =>
-  err instanceof ApiError ? err.detail : err instanceof Error ? err.message : String(err)
+export const errorMessage = (err: unknown) => (err instanceof ApiError ? err.detail : err instanceof Error ? err.message : String(err))
 
 // ------------------------------------------------------------------ useApi
 

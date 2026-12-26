@@ -330,7 +330,13 @@ export function ComboField({
       isItemEqualToValue={(a: Option, b: Option) => a.value === b.value}
       limit={100}
     >
-      <ComboboxInput id={id} className='w-full' placeholder={f.placeholder ?? t('common.searchPlaceholder')} showClear={selected !== null} aria-invalid={invalid} />
+      <ComboboxInput
+        id={id}
+        className='w-full'
+        placeholder={f.placeholder ?? t('common.searchPlaceholder')}
+        showClear={selected !== null}
+        aria-invalid={invalid}
+      />
       <ComboboxContent>
         <ComboboxEmpty>{t('common.nothingFound')}</ComboboxEmpty>
         <ComboboxList>
@@ -361,9 +367,7 @@ function MultiField({
 }) {
   const options = f.options ?? []
   const anchor = useComboboxAnchor()
-  const selected = value
-    ? value.split(',').map((v) => options.find((o) => o.value === v) ?? { value: v, label: `#${v}` })
-    : []
+  const selected = value ? value.split(',').map((v) => options.find((o) => o.value === v) ?? { value: v, label: `#${v}` }) : []
   return (
     <Combobox
       multiple
@@ -468,7 +472,11 @@ function TagsField({
         onBlur={() => input.trim() && add(input)}
       />
       <datalist id={listId}>
-        {f.options?.filter((o) => !tags.includes(o.value)).map((o) => <option key={o.value} value={o.value} />)}
+        {f.options
+          ?.filter((o) => !tags.includes(o.value))
+          .map((o) => (
+            <option key={o.value} value={o.value} />
+          ))}
       </datalist>
     </div>
   )

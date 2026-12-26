@@ -23,13 +23,15 @@ export const navGroups: NavGroup[] = [
     items: [
       { title: t('nav.documents'), path: '/documents', icon: <FilesIcon />, sub: <ViewsNav /> },
       { title: t('nav.duplicates'), path: '/duplicates', icon: <CopyIcon /> },
-      { title: t('nav.quality'), path: '/data-quality', icon: <GaugeIcon /> },
     ],
   },
 ]
 
 /** At the bottom of the sidebar */
-export const navSecondary: NavItem[] = [{ title: t('settings.title'), path: '/settings', icon: <GearIcon /> }]
+export const navSecondary: NavItem[] = [
+  { title: t('nav.quality'), path: '/data-quality', icon: <GaugeIcon /> },
+  { title: t('settings.title'), path: '/settings', icon: <GearIcon /> },
+]
 
 const allItems = [...navGroups.flatMap((g) => g.items), ...navSecondary]
 

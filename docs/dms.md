@@ -379,12 +379,13 @@ directly.
 | `find_document(conn, path)` | By path, or `None` |
 | `find_by_hash(conn, content_hash)` | All documents with this hash (duplicates), ordered by path |
 | `find_duplicates(conn)` | The documents sharing their hash with another one: a group per hash, each by path, the groups by their first path |
-| `list_documents(conn, dir=, status=, q=, type=, tag=, limit=100, offset=0)` | Ordered by path; `dir` includes subdirectories; every word of `q` must occur in the path (ASCII case-insensitive, `%`/`_` literal); `type`: by type key, `tag`: documents with this tag; `limit=None`: all |
+| `list_documents(conn, dir=, status=, q=, type=, tag=, limit=100, offset=0)` | Ordered by path; `dir` includes subdirectories; every word of `q` must occur in the path (ASCII case-insensitive, `%`/`_` literal), a word with `*` (any text) or `?` (one character) is a glob pattern for the whole file name (`rechnung*.pdf`, `*foo*.csv`, `myfile.*`); `type`: by type key, `tag`: documents with this tag; `limit=None`: all |
 | `count_documents(conn, dir=, status=, q=, type=, tag=)` | Number of documents `list_documents` would return without limit / offset |
 | `delete_document(conn, id)` | Removes the document and its texts; raises `NotFound` |
 | `set_text(conn, document_id, method, text)` | Store / replace one method's text |
 | `get_texts(conn, document_id)` | `{method: text}` |
-| `search(conn, query, status=, type=, tag=, limit=20, mark=('[', ']'))` | Full-text search, see below |
+| `search(conn, query, dir=, status=, type=, tag=, limit=20, mark=('[', ']'))` | Full-text search, see below; `dir` as in `list_documents` |
+| `list_folders(conn)` | The folders that hold documents with their number of documents (without subfolders): `[(dir, n), …]`, by path |
 
 Exceptions: `DbError` → `DatabaseNotFound`, `NotFound`, `InUse`, `Invalid` (with `errors`: message by field). Write functions commit themselves (`with conn:`).
 
@@ -499,6 +500,7 @@ document types. The file is `--dms-db` / `GAJA_DMS_DB` (default
 | `GET /api/v1/search?q=&status=&review=&type=&tag=&limit=200` | `{"total": n, "items": [SearchResult, …]}`, see below |
 | `GET /api/v1/meta` | `{"statuses": [...], "review_statuses": [...], "text_methods": [...]}` |
 | `GET /api/v1/tags` | The tags in use: `[{"tag", "count"}, …]`, by tag |
+| `GET /api/v1/folders` | The folders that hold documents: `[{"dir", "count"}, …]` (count without subfolders), by path |
 | `GET /api/v1/types` | The document types by name: `[{id, key, name, description, metadata_schema, document_count, …}, …]` |
 | `POST /api/v1/types` | Create one: `{key, name, description, metadata_schema}`; answers it (201) |
 | `GET` / `PUT` / `DELETE /api/v1/types/{id}` | Read / replace (a changed key changes in the documents) / delete one (204; 409 while documents have it) |
@@ -509,7 +511,7 @@ schema, an unknown type, a key in use, an invalid schema) answer 422 in FastAPI'
 `{"detail": [{"loc": ["body", field], "msg": …}]}`, so the UI shows them at their field.
 
 **Search** (`GET /api/v1/search`, `q` required) returns first the documents whose extracted texts contain every word
-of `q` (`dmsdb.search`: FTS5, diacritics folded, best `rank` first, one hit per document), then the documents whose
+of `q` and whose file name matches its glob patterns (`dmsdb.search`: FTS5, diacritics folded, best `rank` first, one hit per document; glob patterns alone give no text hits), then the documents whose
 path matches `q` (as in the list) without a text hit. A `SearchResult` is `{document, method, snippet, rank}`; for a
 path-only match `method`, `snippet` and `rank` are `null`. In `snippet` the matched words are enclosed in the control
 characters `\x02` … `\x03` (they can't occur in the texts, unlike brackets), the UI turns them into highlights.
@@ -533,11 +535,19 @@ column **Typ** shows the type and the tags; a click on a tag filters the list by
 tag removes the filter.
 A click on a row or the name opens the document page; the button on the right downloads the PDF. The filters by review status,
 import status, document type and tag (the tag filter shows the tags in use with their number of documents) and the
-search are kept in the URL (`#/documents?q=rechnung&review=new&status=error&type=invoice&tag=dach&view=hetzner`), like the other list pages; they apply to
+search are kept in the URL (`#/documents?q=rechnung&review=new&status=error&type=invoice&tag=dach&view=hetzner&dir=/scans`), like the other list pages; they apply to
 the list and to the search.
 The select **Suchbereich** chooses what the search looks at: **Nur Dateipfad** (default) only matches the file path
-(`GET /api/v1/documents?q=`, all words in the path), to look up a known file name; **Inhalt & Pfad** (`scope=content`
+(`GET /api/v1/documents?q=`, all words in the path, glob patterns such as `*.pdf` against the file name), to look up a known file name; **Inhalt & Pfad** (`scope=content`
 in the URL) is the full-text search (`GET /api/v1/search`, best text hits first, then path matches).
+
+**Folder tree** (`folder-pane.tsx`, `folder-tree.ts`; from the `md` breakpoint up): a pane left of the list shows the
+folders that hold documents (`GET /api/v1/folders`) as a tree, each with the number of documents in it and its
+subfolders. Folders without documents of their own and with one subfolder are merged into it (`/home/me/docs` instead
+of three levels), so the absolute paths start where they branch. A click on a folder filters the list and the search
+by it, subfolders included (`dir=` in the URL); **All folders** removes the filter. The top folders and the ones down
+to the selected folder are open; the caret opens or closes one. The button left of the filters hides or shows the pane
+(kept in localStorage).
 
 **Bulk actions** (`documents-bulk.tsx`): a checkbox per row selects it (the header's selects all rows); while some are
 selected a bar above the list shows their number and the actions, each a dialog sending `POST /api/v1/documents/bulk`
@@ -580,7 +590,7 @@ Documents are selected by checkbox (a group's checkbox selects all of its docume
 but the first imported of each content; the selected ones are removed from the index as in the list (the files stay). A warning
 shows when every document of a content is selected (none would be left).
 
-`#/data-quality` (sidebar **DMS** → **Datenqualität**) shows the saved stats of [Data quality](#data-quality-dms-stats)
+`#/data-quality` (sidebar, bottom menu: **Data quality**) shows the saved stats of [Data quality](#data-quality-dms-stats)
 (`GET /api/v1/stats`) with their date and whether the hashes were verified:
 
 - tiles: documents and size, files in order (missing / changed ones in red), required fields filled (and all fields),

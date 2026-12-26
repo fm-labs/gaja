@@ -42,7 +42,14 @@ const toggled = (selected: Selection, ids: number[], on: boolean) => {
 
 /** All documents but the first imported of each content */
 const copiesOf = (groups: DmsDuplicateGroup[]) =>
-  new Set(groups.flatMap((g) => [...g.documents].sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(1).map((d) => d.id)))
+  new Set(
+    groups.flatMap((g) =>
+      [...g.documents]
+        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .slice(1)
+        .map((d) => d.id),
+    ),
+  )
 
 type GroupProps = { group: DmsDuplicateGroup; selected: Selection; onSelectedChange: (selected: Selection) => void }
 
@@ -69,7 +76,11 @@ function Group({ group, selected, onSelectedChange }: GroupProps) {
       {group.documents.map((d) => (
         <TableRow key={d.id} data-state={selected.has(d.id) ? 'selected' : undefined}>
           <TableCell className='w-8'>
-            <Checkbox aria-label={t('duplicates.selectName', { name: d.name })} checked={selected.has(d.id)} onCheckedChange={(on) => onSelectedChange(toggled(selected, [d.id], on))} />
+            <Checkbox
+              aria-label={t('duplicates.selectName', { name: d.name })}
+              checked={selected.has(d.id)}
+              onCheckedChange={(on) => onSelectedChange(toggled(selected, [d.id], on))}
+            />
           </TableCell>
           <TableCell className='whitespace-normal'>
             <div className='flex items-start gap-2.5'>

@@ -93,8 +93,15 @@ export const de: Messages = {
   // ---------------------------------------------------------------- document list
   'documents.description': 'PDF- und Office-Dokumente aus dem DMS.',
   'documents.viewDescription': 'Ansicht der Dokumente',
-  'documents.searchContent': 'Inhalt, Dateiname, Ordner …',
-  'documents.searchPath': 'Dateiname, Ordner …',
+  'documents.searchContent': 'Inhalt, Dateiname, Ordner, *.pdf …',
+  'documents.searchPath': 'Dateiname, Ordner, *.pdf …',
+  'documents.folders': 'Ordner',
+  'documents.allFolders': 'Alle Ordner',
+  'documents.noFolders': 'Noch keine Ordner',
+  'documents.expandFolder': '{name} aufklappen',
+  'documents.collapseFolder': '{name} zuklappen',
+  'documents.showFolders': 'Ordner anzeigen',
+  'documents.hideFolders': 'Ordner ausblenden',
   'documents.view': 'Ansicht',
   'documents.allDocuments': 'Alle Dokumente',
   'documents.scope': 'Suchbereich',
@@ -264,7 +271,8 @@ export const de: Messages = {
   'quality.metadata': 'Metadaten',
   'quality.metadataText': {
     one: 'Ausgefüllte Eigenschaften je Dokumenttyp, gemessen an seinem Schema. Von {count} Dokument haben einen Titel: {title}, ein Datum: {date}, Notizen: {notes}, Schlagwörter: {tags}.',
-    other: 'Ausgefüllte Eigenschaften je Dokumenttyp, gemessen an seinem Schema. Von {count} Dokumenten haben einen Titel: {title}, ein Datum: {date}, Notizen: {notes}, Schlagwörter: {tags}.',
+    other:
+      'Ausgefüllte Eigenschaften je Dokumenttyp, gemessen an seinem Schema. Von {count} Dokumenten haben einen Titel: {title}, ein Datum: {date}, Notizen: {notes}, Schlagwörter: {tags}.',
   },
   'quality.noTypedInReview': 'Kein Dokument im Bearbeitungsstand „{review}“ hat einen Typ.',
   'quality.noTyped': 'Noch kein Dokument hat einen Typ.',

@@ -24,9 +24,7 @@ export const reviewStatuses = (): Record<ReviewStatus, string> => ({
 })
 
 /** The label of `value` in `labels`, else the value itself */
-export const labelOf = (labels: Record<string, string>, value: string | null | undefined) =>
-  value ? (labels[value] ?? value) : ''
+export const labelOf = (labels: Record<string, string>, value: string | null | undefined) => (value ? (labels[value] ?? value) : '')
 
 /** [{value, label}] for a select */
-export const optionsOf = (labels: Record<string, string>) =>
-  Object.entries(labels).map(([value, label]) => ({ value, label }))
+export const optionsOf = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }))

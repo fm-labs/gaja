@@ -60,7 +60,11 @@ export function fromFormValue(f: FieldSpec, v: string | boolean) {
   const s = v.trim()
   if (s === '') return null
   if (f.type === 'multi') return s.split(',').map(Number)
-  if (f.type === 'tags') return s.split('\n').map((t) => t.trim()).filter(Boolean)
+  if (f.type === 'tags')
+    return s
+      .split('\n')
+      .map((t) => t.trim())
+      .filter(Boolean)
   if (f.type === 'number' || f.ref) return Number(s.replace(',', '.'))
   return s
 }
@@ -91,12 +95,7 @@ export function toPayload(fields: FieldSpec[], values: FormValues, initial?: For
  * `save` with the payload; API errors are shown at their field, or as `error` for the whole form.
  * `fields` may change (e.g. by a choice in the form): a field added later starts with the record's value.
  */
-export function useForm(
-  fields: FieldSpec[],
-  record: object | null,
-  save: (payload: AnyRecord) => Promise<void>,
-  defaults?: object,
-) {
+export function useForm(fields: FieldSpec[], record: object | null, save: (payload: AnyRecord) => Promise<void>, defaults?: object) {
   const [initial, setInitial] = React.useState(() => toFormValues(fields, record ?? defaults))
   const [values, setValues] = React.useState(initial)
   const added = fields.filter((f) => !(f.name in initial))

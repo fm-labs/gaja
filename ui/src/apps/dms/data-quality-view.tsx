@@ -45,9 +45,7 @@ function Tiles({ stats }: { stats: DmsStats }) {
         {fmtSize(stats.size)}
       </Tile>
       <Tile title={t('quality.filesOk')} value={`${fmtNumber(files.ok)} / ${fmtNumber(files.checked)}`}>
-        <span className={errors ? 'text-destructive' : undefined}>
-          {errors ? t('quality.filesBad', { count: errors }) : t('quality.filesGood')}
-        </span>
+        <span className={errors ? 'text-destructive' : undefined}>{errors ? t('quality.filesBad', { count: errors }) : t('quality.filesGood')}</span>
       </Tile>
       <Tile title={t('quality.requiredFilled')} value={pct(m.required_rate)}>
         <Progress value={progressOf(m.required_rate)} aria-label={t('quality.requiredFilled')} />
@@ -213,9 +211,7 @@ function Properties({ quality: q }: { quality: DmsTypeQuality }) {
         </div>
       )}
       {unknown.length > 0 && (
-        <p className='text-muted-foreground'>
-          {t('quality.notInSchema', { keys: unknown.map(([key, n]) => `${key} (${fmtNumber(n)})`).join(', ') })}
-        </p>
+        <p className='text-muted-foreground'>{t('quality.notInSchema', { keys: unknown.map(([key, n]) => `${key} (${fmtNumber(n)})`).join(', ') })}</p>
       )}
     </div>
   )
@@ -237,7 +233,13 @@ function Metadata({ stats }: { stats: DmsStats }) {
       <CardHeader>
         <CardTitle>{t('quality.metadata')}</CardTitle>
         <CardAction>
-          <FilterSelect label={t('documents.review')} all={t('documents.allReview')} options={optionsOf(reviewStatuses())} value={review} onChange={setReview} />
+          <FilterSelect
+            label={t('documents.review')}
+            all={t('documents.allReview')}
+            options={optionsOf(reviewStatuses())}
+            value={review}
+            onChange={setReview}
+          />
         </CardAction>
         <CardDescription>
           {t('quality.metadataText', {

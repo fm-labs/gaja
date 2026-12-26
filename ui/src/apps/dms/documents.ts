@@ -62,8 +62,7 @@ export type DmsTagging = {
 export const sourceLabel = (by: string) => by.replace(/^rule /, `${t('tagging.rule')} `).replace(/^llm\b/, 'LLM')
 
 /** The label of an LLM step of the tagging */
-export const taggingStep = (step: string) =>
-  step === 'classify' ? t('tagging.stepClassify') : step === 'metadata' ? t('tagging.stepMetadata') : step
+export const taggingStep = (step: string) => (step === 'classify' ? t('tagging.stepClassify') : step === 'metadata' ? t('tagging.stepMetadata') : step)
 
 /** Whether a value set by the tagging was changed since (by the user): compared as JSON, a removed value too */
 export const taggingChanged = (current: unknown, set: unknown) => JSON.stringify(current ?? null) !== JSON.stringify(set ?? null)

@@ -93,8 +93,15 @@ export const en = {
   // ---------------------------------------------------------------- document list
   'documents.description': 'PDF and Office documents in the DMS.',
   'documents.viewDescription': 'A view of the documents',
-  'documents.searchContent': 'Content, file name, folder …',
-  'documents.searchPath': 'File name, folder …',
+  'documents.searchContent': 'Content, file name, folder, *.pdf …',
+  'documents.searchPath': 'File name, folder, *.pdf …',
+  'documents.folders': 'Folders',
+  'documents.allFolders': 'All folders',
+  'documents.noFolders': 'No folders yet',
+  'documents.expandFolder': 'Expand {name}',
+  'documents.collapseFolder': 'Collapse {name}',
+  'documents.showFolders': 'Show folders',
+  'documents.hideFolders': 'Hide folders',
   'documents.view': 'View',
   'documents.allDocuments': 'All documents',
   'documents.scope': 'Search in',
@@ -264,7 +271,8 @@ export const en = {
   'quality.metadata': 'Metadata',
   'quality.metadataText': {
     one: 'Filled properties per document type, measured against its schema. Of {count} document, with a title: {title}, a date: {date}, notes: {notes}, tags: {tags}.',
-    other: 'Filled properties per document type, measured against its schema. Of {count} documents, with a title: {title}, a date: {date}, notes: {notes}, tags: {tags}.',
+    other:
+      'Filled properties per document type, measured against its schema. Of {count} documents, with a title: {title}, a date: {date}, notes: {notes}, tags: {tags}.',
   },
   'quality.noTypedInReview': 'No document in the review state “{review}” has a type.',
   'quality.noTyped': 'No document has a type yet.',

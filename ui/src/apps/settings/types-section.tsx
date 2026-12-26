@@ -158,13 +158,7 @@ export function TypesSection() {
       {list.error && !list.data ? (
         <LoadError error={list.error} onRetry={list.reload} />
       ) : (
-        <DataTable
-          rows={list.data}
-          columns={columns}
-          rowKey={(x) => x.id}
-          onRowClick={setEdit}
-          empty={t('types.empty')}
-        />
+        <DataTable rows={list.data} columns={columns} rowKey={(x) => x.id} onRowClick={setEdit} empty={t('types.empty')} />
       )}
       <TypeFormDialog
         // a new key per type: the form takes its values when it is created

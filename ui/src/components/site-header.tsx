@@ -3,22 +3,9 @@ import { useTheme } from 'next-themes'
 import { GlobeIcon, MoonIcon, SunIcon } from '@phosphor-icons/react'
 
 import { breadcrumbs } from '@/components/nav-items'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { useRoute } from '@/features/routing/route-context.ts'
@@ -73,11 +60,7 @@ export function SiteHeader() {
         </Breadcrumb>
         <div className='ml-auto' />
         <LanguageMenu />
-        <Button
-          variant='ghost'
-          size='icon'
-          onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-        >
+        <Button variant='ghost' size='icon' onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>
           {resolvedTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
           <span className='sr-only'>{t('header.theme')}</span>
         </Button>

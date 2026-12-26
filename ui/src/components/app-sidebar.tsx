@@ -2,14 +2,7 @@ import type React from 'react'
 
 import { NavMain } from '@/components/nav-main'
 import { activeNavPath, navGroups, navSecondary } from '@/components/nav-items'
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarRail,
-} from '@/components/ui/sidebar'
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuItem, SidebarRail } from '@/components/ui/sidebar'
 import { useRoute } from '@/features/routing/route-context.ts'
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {

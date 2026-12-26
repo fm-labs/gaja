@@ -80,6 +80,18 @@ def test_list(client: TestClient) -> None:
     assert names(q="scans") == (2, ["Rechnung_2026.pdf", "angebot.pdf"])
     assert names(q="rechnung 2026") == (1, ["Rechnung_2026.pdf"])  # all words, case-insensitive
     assert names(q="_") == (1, ["Rechnung_2026.pdf"])  # LIKE wildcards are literal
+    # glob patterns match the whole file name, case-insensitive
+    assert names(q="*.pdf")[0] == 3
+    assert names(q="rechnung*.pdf") == (1, ["Rechnung_2026.pdf"])
+    assert names(q="*geb*") == (1, ["angebot.pdf"])
+    assert names(q="plan.*") == (1, ["plan.pdf"])
+    assert names(q="pla?.pdf") == (1, ["plan.pdf"])
+    assert names(q="rechnung*") == (1, ["Rechnung_2026.pdf"])
+    assert names(q="*.csv") == (0, [])
+    assert names(q="scans *.pdf") == (2, ["Rechnung_2026.pdf", "angebot.pdf"])
+    assert names(q="scans") == names(q="scans *")
+    assert names(q="*scans*") == (0, [])  # the folder is not part of the name
+    assert names(q="r%*") == (0, [])  # LIKE wildcards stay literal in patterns
     assert names(dir="/x/scans") == (1, ["angebot.pdf"])  # subdirectories included
     assert names(q="scans", limit=1)[0] == 2  # total ignores the page
     assert len(names(limit=1, offset=1)[1]) == 1
@@ -103,6 +115,13 @@ def test_search(client: TestClient) -> None:
     names = search(q="scans")
     assert sorted(names) == [("Rechnung_2026.pdf", None), ("angebot.pdf", None)]
     assert search(q="nichts da") == []
+    # glob patterns filter the content hits by file name, and alone match file names
+    assert search(q="dachsanierung angebot.*") == [("angebot.pdf", "ocr")]
+    assert search(q="dachsanierung *.csv") == []
+    assert search(q="pla?.pdf") == [("plan.pdf", None)]
+    # the folder filter applies to the text hits and the path matches
+    assert search(q="dachsanierung", dir="/x/scans") == [("angebot.pdf", "ocr")]
+    assert search(q="*.pdf", dir="/x/plaene/") == [("plan.pdf", None)]
     assert len(search(q="dachsanierung", limit=1)) == 1
 
     hit = client.get("/api/v1/search", params={"q": "fassade"}).json()["items"][0]
@@ -241,6 +260,17 @@ def test_types(client: TestClient) -> None:
     client.patch(url, json={"type": None})
     assert client.delete(f"/api/v1/types/{invoice['id']}").status_code == 204
     assert client.get(f"/api/v1/types/{invoice['id']}").status_code == 404
+
+
+def test_folders(client: TestClient, tmp_path: Path) -> None:
+    assert client.get("/api/v1/folders").json() == sorted(
+        [
+            {"dir": str(tmp_path / "files" / "scans"), "count": 1},
+            {"dir": "/x/plaene", "count": 1},
+            {"dir": "/x/scans/2025", "count": 1},
+        ],
+        key=lambda f: f["dir"],
+    )
 
 
 def test_tags(client: TestClient) -> None:

@@ -82,8 +82,7 @@ export function DataTable<T>({
     return sort.desc ? out.reverse() : out
   }, [rows, columns, sort])
 
-  const toggleSort = (key: string) =>
-    setSort((s) => (s?.key !== key ? { key, desc: false } : s.desc ? null : { key, desc: true }))
+  const toggleSort = (key: string) => setSort((s) => (s?.key !== key ? { key, desc: false } : s.desc ? null : { key, desc: true }))
 
   const selectable = selected !== undefined && onSelectedChange !== undefined
   const allKeys = (rows ?? []).map(rowKey)
@@ -161,7 +160,12 @@ export function DataTable<T>({
                     {selectable && (
                       // the whole cell toggles, not only the small box
                       <TableCell data-select className='cursor-default' onClick={() => toggle(key, !selected.has(key))}>
-                        <Checkbox aria-label={t('table.select')} checked={selected.has(key)} onClick={(e) => e.stopPropagation()} onCheckedChange={(on) => toggle(key, on)} />
+                        <Checkbox
+                          aria-label={t('table.select')}
+                          checked={selected.has(key)}
+                          onClick={(e) => e.stopPropagation()}
+                          onCheckedChange={(on) => toggle(key, on)}
+                        />
                       </TableCell>
                     )}
                     {columns.map((c) => (
@@ -176,9 +180,7 @@ export function DataTable<T>({
       </Table>
       {sorted && sorted.length > shown && (
         <div className='flex items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground'>
-          <span>
-            {t('table.shown', { shown, total: sorted.length })}
-          </span>
+          <span>{t('table.shown', { shown, total: sorted.length })}</span>
           <Button variant='outline' size='sm' onClick={() => setShown((n) => n + pageSize)}>
             {t('table.showMore')}
           </Button>

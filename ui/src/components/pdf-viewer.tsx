@@ -77,7 +77,10 @@ function PdfPage({ pdf, number, width, root }: { pdf: PDFDocumentProxy; number: 
 
   React.useEffect(() => {
     let cancelled = false
-    pdf.getPage(number).then((p) => !cancelled && setPage(p), () => {})
+    pdf.getPage(number).then(
+      (p) => !cancelled && setPage(p),
+      () => {},
+    )
     return () => {
       cancelled = true
     }

@@ -21,7 +21,12 @@ export function FileTypeIcon({ name, className }: { name: string; className?: st
   return (
     <svg viewBox='0 0 32 40' aria-hidden className={cn('h-8 w-auto shrink-0', className)}>
       {/* the page */}
-      <path d='M5 .75h16.5l9.75 9.75V35A4.25 4.25 0 0 1 27 39.25H5A4.25 4.25 0 0 1 .75 35V5A4.25 4.25 0 0 1 5 .75Z' className='fill-background' stroke={color} strokeWidth='1.5' />
+      <path
+        d='M5 .75h16.5l9.75 9.75V35A4.25 4.25 0 0 1 27 39.25H5A4.25 4.25 0 0 1 .75 35V5A4.25 4.25 0 0 1 5 .75Z'
+        className='fill-background'
+        stroke={color}
+        strokeWidth='1.5'
+      />
       {/* the folded corner */}
       <path d='M21.5.75V7a3.5 3.5 0 0 0 3.5 3.5h6.25' fill={color} fillOpacity='.25' stroke={color} strokeWidth='1.5' strokeLinejoin='round' />
       {/* text lines */}
