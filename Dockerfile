@@ -22,9 +22,9 @@ RUN pnpm build
 # ------------------------------------------------------------------ server
 FROM python:3.14-slim
 
-# poppler (pdf2image) and tesseract: OCR of scanned PDFs during ingest
+# poppler (pdf2image) and tesseract: OCR of scanned PDFs during ingest; curl: the health check
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr \
+    && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr curl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
@@ -53,6 +53,6 @@ VOLUME /data
 EXPOSE 8088
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/openapi.json')"
+    CMD curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/openapi.json" || exit 1
 
 CMD ["gaja-server"]
