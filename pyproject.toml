@@ -33,7 +33,7 @@ rag = [
 ]
 
 [project.scripts]
-gaja = "gaja.ingest:main"
+gaja-ingest = "gaja.ingest:main"
 gaja-server = "gaja.server:main"
 gaja-seed = "gaja.seed:main"
 gaja-stats = "gaja.dmsstats:main"

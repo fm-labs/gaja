@@ -11,7 +11,7 @@ Run with:
     uv run gaja-server [--db data/gaja.db] [--cache data/gaja/.cache] [--views data/gaja/views.json]
                        [--ui-dir ui/dist] [--host 127.0.0.1] [--port 8088]
 
-Defaults can also be set with the environment variables GAJA_DMS_DB (written by the ``gaja`` ingest CLI),
+Defaults can also be set with the environment variables GAJA_DMS_DB (written by the ``gaja-ingest`` CLI),
 GAJA_DMS_CACHE, GAJA_DMS_VIEWS, GAJA_UI_DIR, HOST and PORT.
 The UI is built with ``pnpm --dir ui build``.
 """

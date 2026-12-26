@@ -19,7 +19,7 @@ flowchart LR
 
 | Module | Content |
 |---|---|
-| `gaja/ingest.py` | CLI entry point `gaja` (`gaja.ingest:main`): walks the folder, indexes each file in place, runs the passes, stores the record |
+| `gaja/ingest.py` | CLI entry point `gaja-ingest` (`gaja.ingest:main`): walks the folder, indexes each file in place, runs the passes, stores the record |
 | `dms/dmsdb.py` | `dms.db`: schema, document CRUD, texts, full-text search |
 | `dms/seed.py` | CLI `dms-seed`: the seed document types (`DOCUMENT_TYPES`: incoming and outgoing invoices, receipt, medical record …) |
 | `dms/dmsstats.py` | CLI `dms-stats`: data quality checks and stats (files on disk, counts, metadata completeness), cached as JSON |
@@ -37,7 +37,7 @@ flowchart LR
 ## Usage
 
 ```bash
-uv run gaja ./path/to/files [--db data/gaja.db] [--cache data/gaja/.cache]
+uv run gaja-ingest ./path/to/files [--db data/gaja.db] [--cache data/gaja/.cache]
 ```
 
 - Finds all `**/*.pdf` below the folder (recursive) and processes them one after another.

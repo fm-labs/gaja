@@ -191,7 +191,7 @@ export function DokumenteView({ query, onQueryChange, filter, onFilterChange, ro
     <>
       <PageHeader
         title={view?.name ?? 'Dokumente'}
-        description={view ? (view.description ?? 'Ansicht der Dokumente') : 'PDF-Dokumente aus dem DMS (Import mit `gaja <ordner>`).'}
+        description={view ? (view.description ?? 'Ansicht der Dokumente') : 'PDF-Dokumente aus dem DMS (Import mit `gaja-ingest <ordner>`).'}
       />
       <div className='space-y-3'>
         <DataTableToolbar
@@ -234,7 +234,7 @@ export function DokumenteView({ query, onQueryChange, filter, onFilterChange, ro
             rowHref={(d) => `/dokumente/${d.id}`}
             selected={selected}
             onSelectedChange={setSelected}
-            empty={searching ? 'Nichts gefunden – Suche oder Filter ändern.' : 'Noch keine Dokumente – mit `gaja <ordner>` importieren.'}
+            empty={searching ? 'Nichts gefunden – Suche oder Filter ändern.' : 'Noch keine Dokumente – mit `gaja-ingest <ordner>` importieren.'}
           />
         )}
       </div>

@@ -6,7 +6,7 @@
 # Index files from inside the container, so the stored absolute paths (/documents/…) match what the server sees:
 #
 #   docker run --rm -v gaja-data:/data -v ~/Documents:/documents:ro -e TIKA_URL=http://host.docker.internal:9998 \
-#       gaja gaja /documents
+#       gaja gaja-ingest /documents
 #
 # The server has no authentication: publish the port on 127.0.0.1 only.
 

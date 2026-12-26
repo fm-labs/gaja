@@ -8,8 +8,8 @@ tag and review documents.
 ## Quick start (Docker)
 
 ```bash
-GAJA_DOCUMENTS=~/Documents docker compose up -d   # gaja + Apache Tika, UI on http://127.0.0.1:8088
-docker compose run --rm gaja gaja /documents      # index the mounted folder
+GAJA_DOCUMENTS=~/Documents docker compose up -d     # gaja + Apache Tika, UI on http://127.0.0.1:8088
+docker compose run --rm gaja gaja-ingest /documents # index the mounted folder
 ```
 
 Index from inside the container: the database stores absolute paths, and they must match the paths the server sees.
@@ -22,13 +22,13 @@ Office files are extracted by [Apache Tika](https://tika.apache.org/) (`docker c
 
 ```bash
 pnpm --dir ui install && pnpm --dir ui build   # build the web UI
-uv run gaja ./path/to/files                   # index a folder (again to pick up changes)
+uv run gaja-ingest ./path/to/files            # index a folder (again to pick up changes)
 uv run gaja-server                            # API + UI on http://127.0.0.1:8088
 ```
 
 | Command | Purpose |
 |---|---|
-| `gaja <dir>` | Index a folder in place |
+| `gaja-ingest <dir>` | Index a folder in place |
 | `gaja-server` | Serve the API (`/api/v1`, docs at `/docs`) and the web UI |
 | `gaja-tag` | Fill in type, tags and metadata by rules, optionally via a local LLM (Ollama) |
 | `gaja-seed` | Add the seed document types |

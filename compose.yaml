@@ -1,7 +1,7 @@
 
 services:
   # The DMS API and web UI. Index from inside the container, so the stored paths match:
-  #   docker compose run --rm gaja gaja /documents
+  #   docker compose run --rm gaja gaja-ingest /documents
   gaja:
     build: .
     image: gaja

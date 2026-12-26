@@ -1,9 +1,9 @@
-"""The ``gaja`` CLI: index the PDF and office files of a folder (recursive).
+"""The ``gaja-ingest`` CLI: index the PDF and office files of a folder (recursive).
 
 The files are indexed where they are, never copied, moved or changed: a document's ``path`` is the file's absolute
 path. What is extracted (texts, thumbnails) goes to the cache directory of the file's content hash (``gaja.storage``).
 
-    uv run gaja ./path/to/files [--db data/gaja.db] [--cache data/gaja/.cache]
+    uv run gaja-ingest ./path/to/files [--db data/gaja.db] [--cache data/gaja/.cache]
 
 Indexing a folder again is cheap: a file whose size and modification time are the recorded ones keeps its recorded
 content hash (it isn't read again), and the passes whose cache file exists are skipped.

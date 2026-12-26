@@ -33,7 +33,7 @@ with the snippet of its best matching text; after them the documents whose path 
 without a text hit. In the snippets, matched words are enclosed in ``MARK_START`` / ``MARK_END`` (\\x02 / \\x03).
 
 The database file is ``app.state.dms_db_file`` (set by :func:`install`, changed by the server's ``--db``
-option); it is written by the ``gaja`` ingest CLI; here only the edited fields (``metadata``) are written, which the
+option); it is written by the ``gaja-ingest`` CLI; here only the edited fields (``metadata``) are written, which the
 ingest keeps. A missing database answers 503.
 The documents are indexed in place: ``documents.path`` is the file's absolute path, and the API never changes or
 deletes a file. The thumbnails are found in the cache directory of the content hash (see ``gaja.storage``):
