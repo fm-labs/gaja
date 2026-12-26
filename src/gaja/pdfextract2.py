@@ -7,13 +7,13 @@ import sys
 from pypdf import PdfReader
 
 
-def fitz_extract_ocr(pdf_path, dpi=300):
+def pymupdf_extract_ocr(pdf_path, dpi=300):
     # OCR only: imported here, so the text extraction doesn't need them
-    import fitz  # PyMuPDF
+    import pymupdf
     import pytesseract
     from PIL import Image
 
-    doc = fitz.open(pdf_path)
+    doc = pymupdf.open(pdf_path)
     texts = []
     for page_num, page in enumerate(doc):
         # Render page to a pixmap at the given DPI
@@ -61,4 +61,4 @@ if __name__ == "__main__":
 
     #print(extract_text(sys.argv[1]))
     #print(extract_images(sys.argv[1]))
-    fitz_extract_ocr(sys.argv[1])
+    pymupdf_extract_ocr(sys.argv[1])

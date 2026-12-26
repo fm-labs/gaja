@@ -34,10 +34,10 @@ def check_dependencies():
         available["ocr"] = False
 
     try:
-        import fitz  # PyMuPDF
-        available["fitz"] = True
+        import pymupdf  # noqa: F401
+        available["pymupdf"] = True
     except ImportError:
-        available["fitz"] = False
+        available["pymupdf"] = False
 
     try:
         from pypdf import PdfReader
