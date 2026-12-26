@@ -543,10 +543,10 @@ in the URL) is the full-text search (`GET /api/v1/search`, best text hits first,
 
 **Folder tree** (`folder-pane.tsx`, `folder-tree.ts`; from the `md` breakpoint up): a pane left of the list shows the
 folders that hold documents (`GET /api/v1/folders`) as a tree, each with the number of documents in it and its
-subfolders. Folders without documents of their own and with one subfolder are merged into it (`/home/me/docs` instead
-of three levels), so the absolute paths start where they branch. A click on a folder filters the list and the search
-by it, subfolders included (`dir=` in the URL); **All folders** removes the filter. The top folders and the ones down
-to the selected folder are open; the caret opens or closes one. The button left of the filters hides or shows the pane
+subfolders, one level per path part (`/home/me/docs` → home › me › docs). A click on a folder filters the list and the
+search by it, subfolders included (`dir=` in the URL); **All folders** removes the filter. At first the top folders and
+the ones down to the selected folder are open, and an open folder with a single subfolder opens it too, so a chain like
+`/home/me/docs` opens down to where it branches; the caret opens or closes one. The button left of the filters hides or shows the pane
 (kept in localStorage).
 
 **Bulk actions** (`documents-bulk.tsx`): a checkbox per row selects it (the header's selects all rows); while some are

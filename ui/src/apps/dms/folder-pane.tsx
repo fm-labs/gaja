@@ -6,7 +6,7 @@ import { CaretRightIcon, FolderIcon, FolderOpenIcon, FoldersIcon } from '@phosph
 import { t } from '@/i18n'
 import { fmtNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { ancestorsOf, buildFolderTree, type DmsFolder, type FolderNode } from './folder-tree'
+import { buildFolderTree, type DmsFolder, type FolderNode, initiallyOpen } from './folder-tree'
 
 type Props = {
   /** undefined while loading */
@@ -71,8 +71,8 @@ function FolderList({ nodes, depth, value, isOpen, onToggle, onChange }: TreePro
 export function FolderPane({ folders, value, onChange, className }: Props) {
   const tree = React.useMemo(() => buildFolderTree(folders ?? []), [folders])
   const total = tree.reduce((n, node) => n + node.total, 0)
-  // open by default: the top folders and the folders down to the selected one; a click on the caret flips that
-  const defaults = React.useMemo(() => new Set([...tree.map((n) => n.path), ...ancestorsOf(tree, value).slice(0, -1)]), [tree, value])
+  // open by default: see initiallyOpen; a click on the caret flips that
+  const defaults = React.useMemo(() => initiallyOpen(tree, value), [tree, value])
   const [flipped, setFlipped] = React.useState<ReadonlySet<string>>(new Set())
   const isOpen = (path: string) => defaults.has(path) !== flipped.has(path)
   const toggle = (path: string) =>
