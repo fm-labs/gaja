@@ -1,6 +1,7 @@
 // The list of the DMS documents: thumbnail, file type icon, title / name (opens the document page), type and tags, folder, pages, size,
 // date, review status; the documents of a view (gaja.views, ?ansicht=) under its name;
-// while searching the best text hits first, each with its snippet; selected rows get bulk actions (dokumente-bulk)
+// while searching the best text hits first, each with its snippet; selected rows get bulk actions (dokumente-bulk);
+// "Ordner importieren" indexes the configured folders (ingest-panel)
 import React from 'react'
 import { ArrowClockwiseIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
 
@@ -30,6 +31,8 @@ import {
   typeOf,
 } from './documents'
 import { BulkBar } from './dokumente-bulk'
+import { IngestButton, IngestProgress } from './ingest-panel'
+import { useIngest } from './use-ingest'
 
 /** The view (key), type (key), tag and review status filters, '' = all; the search scope: '' = file path only, 'inhalt' = content and path */
 export type DocumentFilter = { typ: string; tag: string; bearbeitung: string; suche: string; ansicht: string }
@@ -187,13 +190,16 @@ export function DokumenteView({ query, onQueryChange, filter, onFilterChange, ro
   // selected ids; only those of the shown rows count (a filter may hide some)
   const [selected, setSelected] = React.useState<ReadonlySet<string | number>>(new Set())
   const selectedDocs = rows?.filter((d) => selected.has(d.id)) ?? []
+  const ingest = useIngest()
   return (
     <>
       <PageHeader
         title={view?.name ?? 'Dokumente'}
-        description={view ? (view.description ?? 'Ansicht der Dokumente') : 'PDF-Dokumente aus dem DMS (Import mit `gaja-ingest <ordner>`).'}
+        description={view ? (view.description ?? 'Ansicht der Dokumente') : 'PDF- und Office-Dokumente aus dem DMS.'}
+        actions={<IngestButton ingest={ingest} />}
       />
       <div className='space-y-3'>
+        <IngestProgress ingest={ingest} />
         <DataTableToolbar
           search={query.q}
           onSearchChange={(q) => onQueryChange({ q })}
@@ -234,7 +240,7 @@ export function DokumenteView({ query, onQueryChange, filter, onFilterChange, ro
             rowHref={(d) => `/dokumente/${d.id}`}
             selected={selected}
             onSelectedChange={setSelected}
-            empty={searching ? 'Nichts gefunden – Suche oder Filter ändern.' : 'Noch keine Dokumente – mit `gaja-ingest <ordner>` importieren.'}
+            empty={searching ? 'Nichts gefunden – Suche oder Filter ändern.' : 'Noch keine Dokumente – mit „Ordner importieren“ oder `gaja-ingest <ordner>` importieren.'}
           />
         )}
       </div>

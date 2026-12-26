@@ -20,6 +20,7 @@ flowchart LR
 | Module | Content |
 |---|---|
 | `gaja/ingest.py` | CLI entry point `gaja-ingest` (`gaja.ingest:main`): walks the folder, indexes each file in place, runs the passes, stores the record |
+| `gaja/ingest_job.py` | The ingest started from the UI: the configured folders in a background thread, one at a time; its status |
 | `dms/dmsdb.py` | `dms.db`: schema, document CRUD, texts, full-text search |
 | `dms/seed.py` | CLI `dms-seed`: the seed document types (`DOCUMENT_TYPES`: incoming and outgoing invoices, receipt, medical record …) |
 | `dms/dmsstats.py` | CLI `dms-stats`: data quality checks and stats (files on disk, counts, metadata completeness), cached as JSON |
@@ -47,6 +48,10 @@ uv run gaja-ingest ./path/to/files [--db data/gaja.db] [--cache data/gaja/.cache
 - Re-running is cheap for known files: a file whose size and modification time are the recorded ones keeps its
   recorded hash (it isn't read again), passes whose cache file exists are skipped, the record is updated. A changed
   file is hashed again and gets a new cache directory.
+- From the UI: "Ordner importieren" on the document list runs the same ingest in the server, in a background thread
+  (`gaja/ingest_job.py`; `GET` / `POST /api/v1/ingest`, `POST /api/v1/ingest/cancel`), over the folders configured
+  with `gaja-server --ingest-dir` or `GAJA_INGEST_DIRS`, never a path sent by the client. One ingest at a time; the
+  status (files found / processed, the current file, the errors) is polled by the UI and kept in memory only.
 - `DMS_FORCE_OCR=true` turns on pass 3 (OCR of every page, also for text PDFs); it is off by default.
 - Errors don't stop the run: they are printed, stored on the document, and listed again at the end (stderr).
 
@@ -608,6 +613,8 @@ deleted.
 - `../tests/test_dms_storage.py`: cache directory of a hash, thumbnail lookup (webp before png).
 - `../tests/test_ingest.py`: files indexed in place (absolute paths, nothing written next to them), the recorded
   hash reused for an unchanged file, a changed one hashed again.
+- `../tests/test_ingest_job.py`: the ingest from the UI (`/api/v1/ingest`): the configured folders indexed, one at a
+  time (409), cancel after the current file, the errors in the status, no configured folder (409).
 - `../tests/test_dms_tag.py` (temporary database): rule matching (path / dir globs, case, both), the pipeline (order,
   ending the chain, only missing values filled), storing (dry run, review filter, schema errors leave the document
   unchanged, second run changes nothing), loading and checking the rules file; the LLM handler with a fake model

@@ -17,6 +17,10 @@
     GET  /api/v1/stats                         the last saved data quality stats (gaja.dmsstats; computed if none)
     POST /api/v1/stats                         compute and save them: ?verify_hashes=1 also reads every file
     GET  /api/v1/search                        full-text + file name search: ?q=&status=&review=&type=&tag=&view=&limit=
+    GET  /api/v1/ingest                        the status of the ingest started from the UI (gaja.ingest_job)
+    POST /api/v1/ingest                        index the configured folders in the background (409 while one runs
+                                              or without a configured folder) -> the status (202)
+    POST /api/v1/ingest/cancel                 stop the running ingest after the current file -> the status
     GET  /api/v1/meta                          enum values (statuses, review statuses, text methods)
     GET  /api/v1/tags                          the tags in use: [{"tag", "count"}, …]
     GET  /api/v1/views                         the document views (gaja.views, from the views file) with their number
@@ -54,7 +58,7 @@ from fastapi import APIRouter, Depends, FastAPI, Query, Request, status
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from gaja import dmsdb, dmsstats, storage, views
+from gaja import dmsdb, dmsstats, ingest_job, storage, views
 from gaja.documents import Document, DocumentStatus, DocumentType, ReviewStatus, TextMethod
 
 router = APIRouter(prefix="/api/v1", tags=["documents"])
@@ -71,6 +75,8 @@ class ViewsInvalid(dmsdb.DbError):
 ERROR_STATUS: dict[type[Exception], int] = {
     dmsdb.NotFound: status.HTTP_404_NOT_FOUND,
     dmsdb.InUse: status.HTTP_409_CONFLICT,
+    ingest_job.AlreadyRunning: status.HTTP_409_CONFLICT,
+    ingest_job.NotConfigured: status.HTTP_409_CONFLICT,
     FileMissing: status.HTTP_410_GONE,
     dmsdb.DatabaseNotFound: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
@@ -90,11 +96,14 @@ def install(
     db_file: Path = dmsdb.DB_FILE,
     cache_dir: Path = storage.CACHE_DIR,
     views_file: Path = views.VIEWS_FILE,
+    ingest_dirs: list[Path] | None = None,
 ) -> None:
     """Mount the router on the app and register the error handler and the database / file settings."""
     app.state.dms_db_file = db_file
     app.state.dms_cache_dir = cache_dir
     app.state.dms_views_file = views_file
+    app.state.ingest_dirs = ingest_job.INGEST_DIRS if ingest_dirs is None else ingest_dirs
+    app.state.ingest_job = ingest_job.IngestJob()
     app.include_router(router)
     app.add_exception_handler(dmsdb.DbError, error_handler)
 
@@ -297,6 +306,31 @@ def read_stats(request: Request, conn: Conn) -> dmsstats.DmsStats:
 @router.post("/stats", summary="Compute and save the data quality stats")
 def compute_stats(request: Request, conn: Conn, verify_hashes: bool = False) -> dmsstats.DmsStats:
     return _compute_stats(request, conn, verify_hashes)
+
+
+def _ingest_status(request: Request) -> ingest_job.IngestStatus:
+    job: ingest_job.IngestJob = request.app.state.ingest_job
+    return job.status(list(request.app.state.ingest_dirs))
+
+
+@router.get("/ingest", summary="The status of the ingest started from the UI")
+def read_ingest(request: Request) -> ingest_job.IngestStatus:
+    return _ingest_status(request)
+
+
+@router.post("/ingest", summary="Index the configured folders in the background", status_code=status.HTTP_202_ACCEPTED)
+def start_ingest(request: Request) -> ingest_job.IngestStatus:
+    state = request.app.state
+    job: ingest_job.IngestJob = state.ingest_job
+    job.start(list(state.ingest_dirs), Path(state.dms_db_file), Path(state.dms_cache_dir))
+    return _ingest_status(request)
+
+
+@router.post("/ingest/cancel", summary="Stop the running ingest after the current file")
+def cancel_ingest(request: Request) -> ingest_job.IngestStatus:
+    job: ingest_job.IngestJob = request.app.state.ingest_job
+    job.cancel()
+    return _ingest_status(request)
 
 
 @router.get("/search", summary="Search the document texts (full text) and paths, best first")

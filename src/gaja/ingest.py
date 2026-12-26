@@ -15,6 +15,7 @@ import json
 import os
 import sqlite3
 import sys
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -51,24 +52,55 @@ DMS_OFFICE_FILE_EXTS = (
 DMS_SUPPORTED_FILE_EXTS = (".pdf", *DMS_OFFICE_FILE_EXTS)
 
 
-def ingest(ingest_dir: str, conn: sqlite3.Connection) -> None:
-    """
-    Index all supported files (PDF and office documents) in ingest_dir (recursive), in place.
-    :param ingest_dir: Path of the folder to index
-    """
+@dataclass
+class IngestProgress:
+    """The progress of an ingest, read by the server's ingest job (gaja.ingest_job) while it runs."""
 
-    ingest_path = Path(ingest_dir)
-    if not ingest_path.is_dir():
-        print(f"[error] Directory not found: {ingest_dir}")
-        return
+    files: int = 0  # supported files found
+    done: int = 0  # of them processed
+    current: str | None = None  # the file being processed
+    errors: list[tuple[Path, str]] = field(default_factory=list)  # (file, error) of this ingest
+    cancelled: bool = False  # set to stop after the current file
 
+
+def find_files(ingest_path: Path) -> list[Path]:
+    """The supported files of the folder (recursive), sorted; without hidden files and folders (.git, .DS_Store, …)
+    and the lock files of Office (~$name.docx)."""
+    found = []
     for file_path in sorted(ingest_path.rglob("*")):
-        # skip hidden files and folders (.git, .DS_Store, …) and the lock files of Office (~$name.docx)
         parts = file_path.relative_to(ingest_path).parts
         if any(part.startswith(".") for part in parts) or file_path.name.startswith("~$"):
             continue
-        if file_path.is_file():
-            _ingest_file(file_path, conn)
+        if file_path.suffix.lower() in DMS_SUPPORTED_FILE_EXTS and file_path.is_file():
+            found.append(file_path)
+    return found
+
+
+def ingest(ingest_dir: str, conn: sqlite3.Connection, progress: IngestProgress | None = None) -> IngestProgress:
+    """
+    Index all supported files (PDF and office documents) in ingest_dir (recursive), in place.
+    :param ingest_dir: Path of the folder to index
+    :param progress: updated while it runs (files found, processed, errors); a new one if None
+    """
+    progress = progress or IngestProgress()
+    ingest_path = Path(ingest_dir)
+    if not ingest_path.is_dir():
+        print(f"[error] Directory not found: {ingest_dir}")
+        progress.errors.append((ingest_path, f"Directory not found: {ingest_dir}"))
+        return progress
+
+    files = find_files(ingest_path)
+    progress.files += len(files)
+    for file_path in files:
+        if progress.cancelled:
+            break
+        progress.current = str(file_path.absolute())
+        errors_before = len(error_log)
+        _ingest_file(file_path, conn)
+        progress.errors.extend(error_log[errors_before:])
+        progress.done += 1
+    progress.current = None
+    return progress
 
 
 def _ingest_file(file_path: Path, conn: sqlite3.Connection) -> None:

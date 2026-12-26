@@ -9,7 +9,7 @@ tag and review documents.
 
 ```bash
 GAJA_DOCUMENTS=~/Documents docker compose up -d     # gaja + Apache Tika, UI on http://127.0.0.1:8088
-docker compose run --rm gaja gaja-ingest /documents # index the mounted folder
+docker compose run --rm gaja gaja-ingest /documents # index the mounted folder (or "Ordner importieren" in the UI)
 ```
 
 Index from inside the container: the database stores absolute paths, and they must match the paths the server sees.
@@ -25,6 +25,10 @@ pnpm --dir ui install && pnpm --dir ui build   # build the web UI
 uv run gaja-ingest ./path/to/files            # index a folder (again to pick up changes)
 uv run gaja-server                            # API + UI on http://127.0.0.1:8088
 ```
+
+To index from the UI ("Ordner importieren" on the document list), tell the server which folders it may index:
+`gaja-server --ingest-dir ./path/to/files` (repeatable) or `GAJA_INGEST_DIRS` (separated by `:`). The UI can only
+start an ingest of these folders, one at a time, and shows its progress.
 
 | Command | Purpose |
 |---|---|
@@ -46,6 +50,7 @@ All commands take `--help`. For UI development, run `pnpm --dir ui dev` next to 
 | `GAJA_DMS_VIEWS` | `./data/gaja/views.json` |
 | `GAJA_DMS_RULES` | `./data/gaja/tag-rules.json` |
 | `GAJA_UI_DIR` | `ui/dist` |
+| `GAJA_INGEST_DIRS` | none (the folders the UI can index) |
 | `TIKA_URL` | `http://localhost:9998` |
 | `GAJA_DMS_OLLAMA_URL`, `GAJA_DMS_LLM_MODEL` | `http://localhost:11434`, `gemma4:latest` |
 | `HOST`, `PORT` | `127.0.0.1`, `8088` |

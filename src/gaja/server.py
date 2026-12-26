@@ -9,10 +9,11 @@ elsewhere. There is no authentication: keep the server on localhost.
 Run with:
 
     uv run gaja-server [--db data/gaja.db] [--cache data/gaja/.cache] [--views data/gaja/views.json]
-                       [--ui-dir ui/dist] [--host 127.0.0.1] [--port 8088]
+                       [--ui-dir ui/dist] [--ingest-dir ~/Documents …] [--host 127.0.0.1] [--port 8088]
 
 Defaults can also be set with the environment variables GAJA_DMS_DB (written by the ``gaja-ingest`` CLI),
-GAJA_DMS_CACHE, GAJA_DMS_VIEWS, GAJA_UI_DIR, HOST and PORT.
+GAJA_DMS_CACHE, GAJA_DMS_VIEWS, GAJA_UI_DIR, GAJA_INGEST_DIRS (the folders the UI can index, see
+``gaja.ingest_job``), HOST and PORT.
 The UI is built with ``pnpm --dir ui build``.
 """
 
@@ -28,7 +29,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
 
-from gaja import dms_routes, dmsdb, storage, views
+from gaja import dms_routes, dmsdb, ingest_job, storage, views
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 UI_DIR = Path(os.getenv("GAJA_UI_DIR", ROOT_DIR / "ui" / "dist"))
@@ -101,6 +102,13 @@ def main() -> None:
         "--views", type=Path, default=views.VIEWS_FILE, help=f"views file (default: {views.VIEWS_FILE})"
     )
     parser.add_argument("--ui-dir", type=Path, default=UI_DIR, help=f"built web UI (default: {UI_DIR})")
+    parser.add_argument(
+        "--ingest-dir",
+        type=Path,
+        action="append",
+        dest="ingest_dirs",
+        help="folder the UI can index (repeatable; default: GAJA_INGEST_DIRS)",
+    )
     parser.add_argument("--host", default=DEFAULT_HOST, help=f"(default: {DEFAULT_HOST})")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"(default: {DEFAULT_PORT})")
     args = parser.parse_args()
@@ -109,6 +117,7 @@ def main() -> None:
     app.state.dms_cache_dir = args.cache
     app.state.dms_views_file = args.views
     app.state.ui_dir = args.ui_dir
+    app.state.ingest_dirs = args.ingest_dirs or ingest_job.INGEST_DIRS
     uvicorn.run(app, host=args.host, port=args.port)
 
 

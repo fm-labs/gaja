@@ -47,6 +47,7 @@ ENV HOST=0.0.0.0 \
     GAJA_DMS_VIEWS=/data/views.json \
     GAJA_DMS_RULES=/data/tag-rules.json \
     GAJA_DMS_LLM_LOG=/data/llm-log.jsonl \
+    GAJA_INGEST_DIRS=/documents \
     PYTHONUNBUFFERED=1
 
 VOLUME /data

@@ -1,6 +1,7 @@
 
 services:
-  # The DMS API and web UI. Index from inside the container, so the stored paths match:
+  # The DMS API and web UI. Index from inside the container, so the stored paths match: with "Ordner importieren"
+  # in the UI (GAJA_INGEST_DIRS=/documents, set in the image), or
   #   docker compose run --rm gaja gaja-ingest /documents
   gaja:
     build: .
