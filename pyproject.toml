@@ -1,0 +1,97 @@
+[project]
+name = "gaja"
+version = "0.1.0"
+description = "Gaja: a document management system (ingest, full-text search, types, metadata, tagging)"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.160.0",
+    "jsonschema>=4.23",
+    "pdf2image>=1.17.1",
+    "pdfplumber>=0.11.11",
+    "pillow",
+    "pydantic>=2.14.3",
+    "pymupdf>=2.2",
+    "pypdf>=7.3.1",
+    "pypdfium2>=5.15.2",
+    "pytesseract>=0.3.13",
+    "requests>=2.32.5",
+    "tqdm>=4.70.1",
+    "uvicorn>=0.50.0",
+]
+
+[project.optional-dependencies]
+# the experimental RAG prototype (gaja.rag)
+rag = [
+    "chromadb",
+    "llama-index-core",
+    "llama-index-embeddings-huggingface",
+    "llama-index-embeddings-ollama",
+    "llama-index-embeddings-openai",
+    "llama-index-llms-ollama",
+    "llama-index-llms-openai",
+    "llama-index-vector-stores-chroma",
+]
+
+[project.scripts]
+gaja = "gaja.main:main"
+gaja-server = "gaja.server:main"
+gaja-seed = "gaja.seed:main"
+gaja-stats = "gaja.dmsstats:main"
+gaja-tag = "gaja.tag:main"
+gaja-tika = "gaja.tika:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gaja"]
+
+[build-system]
+requires = ["hatchling >= 1.26"]
+build-backend = "hatchling.build"
+
+
+[dependency-groups]
+dev = [
+    "pyinstaller>=6.16.0",
+    "pytest>=9.1.1",
+    "hatchling>=1.29.0",
+    "mypy>=2.3.1",
+    "pytest-asyncio>=1.3.0",
+    "ruff>=0.16.9",
+    "httpx>=0.28.1",
+    "types-jsonschema>=4.26.0.20261006",
+    "types-tqdm>=4.70.0.20261204",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+
+[[tool.uv.index]]
+name = "testpypi"
+url = "https://test.pypi.org/simple/"
+publish-url = "https://test.pypi.org/legacy/"
+explicit = true
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+]
+
+# `mypy` checks the library strictly. CI also checks tests and examples with:
+#   mypy --allow-untyped-defs --allow-incomplete-defs --allow-untyped-calls tests examples
+[tool.mypy]
+python_version = "3.14"
+files = ["src"]
+# resolve project modules from source, not the installed (untyped) package
+mypy_path = "src"
+strict = true

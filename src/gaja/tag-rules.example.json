@@ -1,0 +1,16 @@
+{
+  "rules": [
+    {
+      "name": "Hetzner",
+      "path": "*hetzner*",
+      "type": "invoice",
+      "metadata": {"vendor": "Hetzner"},
+      "tags": ["hosting"]
+    },
+    {
+      "name": "Kontoauszüge",
+      "dir": ["*/kontoauszug*", "*/bank/*"],
+      "type": "bank_statement"
+    }
+  ]
+}

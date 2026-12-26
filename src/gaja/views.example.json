@@ -1,0 +1,25 @@
+{
+  "views": [
+    {
+      "key": "hetzner",
+      "name": "Hetzner",
+      "description": "Rechnungen von Hetzner",
+      "rules": [
+        {"path": "*hetzner*", "type": "invoice"},
+        {"metadata": {"vendor": "hetzner*"}}
+      ]
+    },
+    {
+      "key": "kontoauszuege-2026",
+      "name": "Kontoauszüge 2026",
+      "rules": [
+        {"type": "bank_statement", "metadata": {"date": "2026-*"}}
+      ]
+    },
+    {
+      "key": "ohne-typ",
+      "name": "Ohne Typ",
+      "rules": [{"type": "-"}]
+    }
+  ]
+}
